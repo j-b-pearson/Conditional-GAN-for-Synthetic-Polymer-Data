@@ -98,7 +98,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 
 ## Phase 3 — Training
 
-- [ ] **T3.1 — WGAN-GP losses + gradient penalty**
+- [x] **T3.1 — WGAN-GP losses + gradient penalty**
   Files: `src/cgan_polymer/training/losses.py`, `tests/test_losses.py`, `tests/test_gradient_penalty.py`.
   Depends on: T2.1, T2.2
   Acceptance: `gradient_penalty(...)` returns a **non-negative scalar**, differentiates w.r.t. the interpolates, and is ≈0 for a constructed 1-Lipschitz critic; critic loss = `d_fake - d_real + λ·gp`, generator loss = `-d_fake` (sign tests pass).
@@ -216,3 +216,20 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 Keep this file authoritative: tick boxes as tasks land, and if a task is partially done, note
 the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
 agent should be able to resume from this file alone.
+
+### Session status (updated as of the model + loss core build)
+
+**Done:** Phase 0 complete (T0.1–T0.5), Phase 2 complete (T2.1–T2.4), and T3.1. The
+installable package, config loader, seeding, secret-scrubbed logging, CI, generator, critic,
+oracle, shape tests, and the WGAN-GP loss core + gradient penalty are implemented and unit
+tested. `ruff check` + `black --check` + `pytest -q` are all green locally (46 tests), and CI
+is green on `main`.
+
+**Next / not started (blocked on a human decision):**
+- **Phase 1 (data pipeline, T1.1–T1.6)** is blocked on the dataset choice: `DATA.md §3.7` is
+  still `_TBD_`. T1.1 (fill in the decision record) must come first; it unblocks T1.2/T1.3
+  (loader + featurizer), then T1.4–T1.6. Do not implement Phase 1 until §3.7 is filled.
+- **T3.2 (trainer)** depends on T1.5 (dataset/loaders) and T3.1. It cannot start until Phase 1
+  lands, so it is also gated behind the dataset decision.
+- Everything downstream (Phase 4 evaluation, Phase 5 registry, Phase 6 deploy, Phase 7
+  hardening) follows the existing dependency chain.
