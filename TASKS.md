@@ -84,7 +84,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.2
   Acceptance: **LayerNorm** hidden layers, **linear** head; `Critic(x, cond)` → `[B, 1]`; a check/test confirms no `BatchNorm` module is present.
 
-- [ ] **T2.3 — Shape tests**
+- [x] **T2.3 — Shape tests**
   Files: `tests/test_shapes.py`.
   Depends on: T2.1, T2.2
   Acceptance: asserts both output shapes, the `(0,1)` bound on generator output, and correct concatenation of conditioning at the input.
