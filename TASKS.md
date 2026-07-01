@@ -21,7 +21,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.1
   Acceptance: loads + merges data/model/train YAML into a typed object; **asserts `model.cond_dim == len(data.property_columns)`**; unit test covers the assertion.
 
-- [ ] **T0.3 — Seeding utility**
+- [x] **T0.3 — Seeding utility**
   Files: `src/cgan_polymer/utils/seed.py`.
   Depends on: T0.1
   Acceptance: `seed_everything(seed)` seeds `random`, `numpy`, `torch`, and CUDA; deterministic tensor test passes.
