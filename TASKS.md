@@ -16,7 +16,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: —
   Acceptance: `pip install -e ".[dev]"` succeeds; `make lint` and `make test` run (a trivial passing test is fine).
 
-- [ ] **T0.2 — Config loader**
+- [x] **T0.2 — Config loader**
   Files: `src/cgan_polymer/utils/config.py`, `configs/*.yaml` (from `docs/REPO_STRUCTURE.md §7.4`).
   Depends on: T0.1
   Acceptance: loads + merges data/model/train YAML into a typed object; **asserts `model.cond_dim == len(data.property_columns)`**; unit test covers the assertion.

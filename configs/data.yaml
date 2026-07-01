@@ -1,0 +1,22 @@
+data:
+  raw_source: "huggingface"          # huggingface | url | local
+  hf_dataset_repo: "<org>/<polymer-dataset>"
+  smiles_column: "smiles"
+  property_columns: ["Tg", "Mw"]     # conditioning targets; d_c = len(...)
+  fingerprint:
+    type: "morgan"
+    radius: 2
+    n_bits: 2048
+    attachment_policy: "as_is"       # as_is | cap
+    cap_atom: "C"                     # used only if attachment_policy == cap
+  scaler: "minmax"                    # minmax | standard
+  minmax_range: [-1.0, 1.0]
+  splits:
+    train: 0.8
+    val: 0.1
+    test: 0.1
+    stratify_by: "Tg"
+    stratify_bins: 10
+  max_invalid_frac: 0.05             # abort if more SMILES fail than this
+  processed_dir: "data/processed"
+  seed: 42

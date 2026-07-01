@@ -1,0 +1,14 @@
+model:
+  z_dim: 128
+  cond_dim: 2                        # must equal len(data.property_columns)
+  fingerprint_dim: 2048
+  generator:
+    hidden_dims: [256, 512, 1024]
+    norm: "batchnorm"
+    leaky_slope: 0.2
+    output_activation: "sigmoid"
+  discriminator:
+    hidden_dims: [1024, 512, 256]
+    norm: "layernorm"                # NOT batchnorm
+    leaky_slope: 0.2
+    output_activation: "none"
