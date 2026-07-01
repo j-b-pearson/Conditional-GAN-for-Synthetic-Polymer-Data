@@ -89,7 +89,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T2.1, T2.2
   Acceptance: asserts both output shapes, the `(0,1)` bound on generator output, and correct concatenation of conditioning at the input.
 
-- [ ] **T2.4 — Property Oracle (eval-only)**
+- [x] **T2.4 — Property Oracle (eval-only)**
   Files: `src/cgan_polymer/models/oracle.py`.
   Depends on: T0.2
   Acceptance: MLP `Oracle(x[2048]) -> [B,1]`; includes a `fit`/train routine on real data and a frozen-inference path; documented as never used in the adversarial loop.
