@@ -1,0 +1,21 @@
+__pycache__/
+*.py[cod]
+.venv/
+.env
+# Anchored to repo root so the source package src/cgan_polymer/data/ is NOT ignored.
+/data/
+/artifacts/
+/wandb/
+*.pt
+*.ckpt
+*.joblib
+.DS_Store
+.ipynb_checkpoints/
+
+# Python build / packaging
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/

@@ -1,0 +1,218 @@
+# 9 · Task Backlog
+
+Granular, dependency-ordered task cards. **Agents: pick the first unchecked task whose
+dependencies are all met, do only that task, satisfy its acceptance criteria, then tick the
+box.** Every task inherits the global Definition of Done in `CLAUDE.md §8`. Task IDs are stable
+references (`T0.1`, `T3.2`, …).
+
+Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
+
+---
+
+## Phase 0 — Scaffold
+
+- [x] **T0.1 — Create repo skeleton & build config**
+  Files: `pyproject.toml`, `Makefile`, `.gitignore`, `.env.example`, empty package tree with `__init__.py` files.
+  Depends on: —
+  Acceptance: `pip install -e ".[dev]"` succeeds; `make lint` and `make test` run (a trivial passing test is fine).
+
+- [ ] **T0.2 — Config loader**
+  Files: `src/cgan_polymer/utils/config.py`, `configs/*.yaml` (from `docs/REPO_STRUCTURE.md §7.4`).
+  Depends on: T0.1
+  Acceptance: loads + merges data/model/train YAML into a typed object; **asserts `model.cond_dim == len(data.property_columns)`**; unit test covers the assertion.
+
+- [ ] **T0.3 — Seeding utility**
+  Files: `src/cgan_polymer/utils/seed.py`.
+  Depends on: T0.1
+  Acceptance: `seed_everything(seed)` seeds `random`, `numpy`, `torch`, and CUDA; deterministic tensor test passes.
+
+- [ ] **T0.4 — Logging + W&B init (secret-scrubbed)**
+  Files: `src/cgan_polymer/utils/logging.py`.
+  Depends on: T0.1
+  Acceptance: returns a configured logger; W&B init helper strips secret env vars from any logged config; no network call in tests (mock W&B).
+
+- [ ] **T0.5 — CI workflow**
+  Files: `.github/workflows/ci.yml`.
+  Depends on: T0.1
+  Acceptance: workflow runs lint + `pytest` on push/PR; green on `main`.
+
+---
+
+## Phase 1 — Data
+
+- [ ] **T1.1 — Select dataset & complete decision record**
+  Files: `docs/DATA.md §3.7`.
+  Depends on: T0.1
+  Acceptance: source, license, property units, SMILES type, attachment-point policy, and scaler choice recorded. If no public dataset is chosen, a labeled synthetic placeholder is specified instead.
+
+- [ ] **T1.2 — Raw data loader**
+  Files: `src/cgan_polymer/data/download.py`.
+  Depends on: T0.2, T1.1
+  Acceptance: `load_raw(cfg)` returns a DataFrame with the configured SMILES + property columns from the configured source (HF/URL/local); network mocked in tests.
+
+- [ ] **T1.3 — Featurizer (SMILES → Morgan fingerprint)**
+  Files: `src/cgan_polymer/data/featurize.py`, `tests/test_featurize.py`.
+  Depends on: T0.2, T1.1
+  Acceptance: produces a fingerprint of the configured length; applies the recorded attachment-point policy; **drops (does not zero-fill) invalid SMILES** and returns `None` for them; test asserts wildcard `[*]` SMILES do not crash and length is correct.
+
+- [ ] **T1.4 — Preprocess: scale + split + manifest**
+  Files: `src/cgan_polymer/data/preprocess.py`.
+  Depends on: T1.3
+  Acceptance: fits the scaler on **train only**, persists it (`condition_scaler.joblib`), writes stratified split indices and `featurization_manifest.json`; logs and thresholds the invalid-SMILES fraction.
+
+- [ ] **T1.5 — Torch dataset & loaders**
+  Files: `src/cgan_polymer/data/dataset.py`, `tests/test_dataset.py`.
+  Depends on: T1.4
+  Acceptance: dataset yields `(fingerprint[2048], condition[d_c])` with correct dtype; `make_loaders(cfg)` returns train/val/test loaders; test asserts scaler round-trip `inverse_transform(transform(x)) ≈ x`.
+
+- [ ] **T1.6 — `prepare_data.py` entrypoint**
+  Files: `scripts/prepare_data.py`.
+  Depends on: T1.4
+  Acceptance: `make data` writes the full `data/processed/` contract (`docs/DATA.md §3.6`); reruns are deterministic given the seed.
+
+---
+
+## Phase 2 — Models
+
+- [ ] **T2.1 — Generator**
+  Files: `src/cgan_polymer/models/generator.py`.
+  Depends on: T0.2
+  Acceptance: matches `docs/ARCHITECTURE.md §2.2/§2.5` (BatchNorm hidden layers, sigmoid head); `Generator(z, cond)` → `[B, 2048]` strictly in `(0,1)`.
+
+- [ ] **T2.2 — Critic**
+  Files: `src/cgan_polymer/models/discriminator.py`.
+  Depends on: T0.2
+  Acceptance: **LayerNorm** hidden layers, **linear** head; `Critic(x, cond)` → `[B, 1]`; a check/test confirms no `BatchNorm` module is present.
+
+- [ ] **T2.3 — Shape tests**
+  Files: `tests/test_shapes.py`.
+  Depends on: T2.1, T2.2
+  Acceptance: asserts both output shapes, the `(0,1)` bound on generator output, and correct concatenation of conditioning at the input.
+
+- [ ] **T2.4 — Property Oracle (eval-only)**
+  Files: `src/cgan_polymer/models/oracle.py`.
+  Depends on: T0.2
+  Acceptance: MLP `Oracle(x[2048]) -> [B,1]`; includes a `fit`/train routine on real data and a frozen-inference path; documented as never used in the adversarial loop.
+
+---
+
+## Phase 3 — Training
+
+- [ ] **T3.1 — WGAN-GP losses + gradient penalty**
+  Files: `src/cgan_polymer/training/losses.py`, `tests/test_losses.py`, `tests/test_gradient_penalty.py`.
+  Depends on: T2.1, T2.2
+  Acceptance: `gradient_penalty(...)` returns a **non-negative scalar**, differentiates w.r.t. the interpolates, and is ≈0 for a constructed 1-Lipschitz critic; critic loss = `d_fake - d_real + λ·gp`, generator loss = `-d_fake` (sign tests pass).
+
+- [ ] **T3.2 — Trainer**
+  Files: `src/cgan_polymer/training/trainer.py`.
+  Depends on: T1.5, T3.1
+  Acceptance: implements the `n_critic` loop, Adam with configured betas/LRs, optional AMP (GP grads in float32), Tier-1 logging to W&B, and NaN/Inf abort; runs a tiny CPU smoke run without error.
+
+- [ ] **T3.3 — Checkpoint & promotion callback**
+  Files: `src/cgan_polymer/training/callbacks.py`.
+  Depends on: T3.2
+  Acceptance: saves checkpoints (G+D+opt+config), keeps last N, tracks `monitor`/`mode`, and marks a `best.pt` by the selection metric.
+
+- [ ] **T3.4 — `train.py` entrypoint**
+  Files: `scripts/train.py`.
+  Depends on: T3.2, T3.3
+  Acceptance: `make train` runs from config; logs resolved config (secrets scrubbed) + dataset manifest hash to W&B; a short run completes and writes a checkpoint.
+
+---
+
+## Phase 4 — Evaluation
+
+- [ ] **T4.1 — Validity metrics**
+  Files: `src/cgan_polymer/evaluation/validity.py`.
+  Depends on: T2.1
+  Acceptance: binarizes generator output at 0.5; reports per-bit activation profile, mean bits-set, and nearest-neighbor + mean Tanimoto vs the real set; flags degenerate collapse.
+
+- [ ] **T4.2 — Distributional metrics (MMD + Fréchet-in-FP)**
+  Files: `src/cgan_polymer/evaluation/distribution.py`.
+  Depends on: T2.1
+  Acceptance: computes kernel MMD and the FID-formula distance on fingerprint vectors between real and synthetic sets; **no FCD implemented** (documented why in code comment referencing `docs/EVALUATION.md`).
+
+- [ ] **T4.3 — Conditioning fidelity (oracle)**
+  Files: `src/cgan_polymer/evaluation/conditioning.py`.
+  Depends on: T2.1, T2.4
+  Acceptance: sweeps a property grid, generates per-target batches, runs the frozen oracle, reports requested-vs-recovered MAE/RMSE (in real units) + scatter; beats an unconditional baseline.
+
+- [ ] **T4.4 — Downstream augmentation lift (north star)**
+  Files: `src/cgan_polymer/evaluation/downstream.py`.
+  Depends on: T2.1, T1.5
+  Acceptance: trains a downstream regressor on real-only vs real+synthetic, evaluates on the **sacred real test split**, reports lift as mean ± std over ≥ N seeds; also computes the TSTR sanity variant.
+
+- [ ] **T4.5 — Visualization**
+  Files: `src/cgan_polymer/evaluation/visualize.py`.
+  Depends on: T2.1
+  Acceptance: UMAP/t-SNE overlay of real vs synthetic (colored by source, and optionally by property) logged to W&B.
+
+- [ ] **T4.6 — `evaluate.py` entrypoint & report**
+  Files: `scripts/evaluate.py`.
+  Depends on: T4.1–T4.5
+  Acceptance: `make eval` runs all five tiers against a checkpoint and emits a consolidated report to W&B; the Tier-4 selection metric feeds `callbacks.py` promotion.
+
+---
+
+## Phase 5 — Registry & orchestration
+
+- [ ] **T5.1 — Hugging Face Hub client**
+  Files: `src/cgan_polymer/registry/hf_hub.py`.
+  Depends on: T3.3
+  Acceptance: push/pull for the dataset repo and model repo; writes a model card with dataset+manifest hash, config, W&B run URL, and headline metrics; weights via Git-LFS; auth from `HF_TOKEN` env only.
+
+- [ ] **T5.2 — `push_model.py` promotion**
+  Files: `scripts/push_model.py`.
+  Depends on: T5.1, T4.6
+  Acceptance: promotes a checkpoint **only** when the selection metric improves over the current registry best.
+
+- [ ] **T5.3 — Kaggle training notebook**
+  Files: `notebooks/kaggle_train.ipynb`.
+  Depends on: T3.4, T5.1
+  Acceptance: thin entrypoint — installs package, authenticates via Kaggle Secrets, pulls processed data from HF, runs `train.py`, promotes best; no business logic in cells.
+
+---
+
+## Phase 6 — Deployment
+
+- [ ] **T6.1 — Demo app**
+  Files: `app/app.py`, `app/requirements.txt`.
+  Depends on: T5.1
+  Acceptance: loads latest checkpoint **and persisted scaler**; user picks a target property → generates N fingerprints → shows bit summary, oracle-recovered property, and UMAP overlay; no `<form>` misuse; no secrets in client.
+
+- [ ] **T6.2 — Container & Space deploy**
+  Files: `app/Dockerfile`, `.github/workflows/deploy.yml` (optional webhook).
+  Depends on: T6.1
+  Acceptance: image builds; Space rebuilds on new model version via webhook. **Publishing the public model/Space is human-confirmed** — the workflow prepares artifacts, a human approves the publish.
+
+---
+
+## Phase 7 — Hardening
+
+- [ ] **T7.1 — Set acceptance thresholds**
+  Files: `docs/EVALUATION.md §6.2`.
+  Depends on: T4.6
+  Acceptance: Tier-3 MAE and Tier-4 lift thresholds filled from the first real baseline and frozen.
+
+- [ ] **T7.2 — Robustness sweeps**
+  Files: `scripts/evaluate.py` (seed loop), optional ratio sweep.
+  Depends on: T4.4
+  Acceptance: Tier-4 lift reported over multiple seeds; optional synthetic:real ratio curve produced.
+
+- [ ] **T7.3 — EDA notebook**
+  Files: `notebooks/01_eda.ipynb`.
+  Depends on: T1.6
+  Acceptance: property distributions, fingerprint density, and split coverage visualized on the real dataset.
+
+- [ ] **T7.4 — Final polish**
+  Files: README badges, model card, docstrings/type hints.
+  Depends on: all above
+  Acceptance: all `docs/PROJECT_SCOPE.md §1.5` success criteria demonstrated; fresh clone reproduces data → train → eval from configs alone.
+
+---
+
+## Progress tracking
+
+Keep this file authoritative: tick boxes as tasks land, and if a task is partially done, note
+the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
+agent should be able to resume from this file alone.

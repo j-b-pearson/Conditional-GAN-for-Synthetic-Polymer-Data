@@ -1,0 +1,43 @@
+[project]
+name = "cgan-polymer"
+version = "0.1.0"
+description = "Conditional WGAN-GP for synthetic polymer fingerprint generation"
+requires-python = ">=3.10"
+dependencies = [
+  "torch>=2.1",
+  "numpy",
+  "pandas",
+  "scikit-learn",
+  "rdkit",            # older envs: rdkit-pypi
+  "wandb",
+  "huggingface_hub",
+  "datasets",
+  "pyyaml",
+  "joblib",
+  "umap-learn",
+  "matplotlib",
+  "tqdm",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "black", "mypy", "pre-commit"]
+app = ["gradio", "fastapi", "uvicorn"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.black]
+line-length = 100
+target-version = ["py310"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"

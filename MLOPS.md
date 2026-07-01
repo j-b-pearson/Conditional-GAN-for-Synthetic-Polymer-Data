@@ -1,0 +1,127 @@
+# 5 · MLOps & CI/CD Pipeline
+
+A polished project needs reproducible, automated workflows. This document defines the
+lifecycle from a code push to a redeployed demo. Tooling and quotas are in
+`docs/INFRASTRUCTURE.md`.
+
+---
+
+## 5.1 Lifecycle overview
+
+```
+   ┌─────────────┐   push/PR   ┌──────────────┐   pass    ┌────────────────────┐
+   │  Developer  │ ──────────▶ │ GitHub Actions│ ────────▶ │ Mergeable / green   │
+   │  / Agent    │             │ lint + test   │           │ main branch         │
+   └─────────────┘             └──────────────┘           └─────────┬──────────┘
+                                                                     │ (manual/API)
+                                                                     ▼
+   ┌───────────────────┐  pull processed data  ┌───────────────────────────────┐
+   │ Hugging Face Hub  │ ◀──────────────────── │ Kaggle Notebook (T4 GPU)       │
+   │ dataset repo      │                       │ runs scripts/train.py          │
+   └───────────────────┘                       │ metrics ─▶ Weights & Biases     │
+             ▲                                  └───────────────┬───────────────┘
+             │ push best checkpoint + model card                │ beats baseline?
+   ┌───────────────────┐ ◀────────────────────────────────────┘
+   │ Hugging Face Hub  │  webhook on new model version
+   │ model repo        │ ──────────────────────────────┐
+   └───────────────────┘                                ▼
+                                              ┌───────────────────────┐
+                                              │ Hugging Face Spaces    │
+                                              │ rebuild container →    │
+                                              │ Gradio/FastAPI app     │
+                                              └───────────────────────┘
+```
+
+---
+
+## 5.2 Continuous Integration (GitHub Actions)
+
+**Trigger:** push to `main` and all pull requests.
+
+**Steps (single lean job, CPU only):**
+1. Checkout, set up Python 3.11.
+2. `pip install -e ".[dev]"`.
+3. **Lint & format check:** `ruff check src tests scripts` and `black --check src tests scripts`.
+4. **Unit tests:** `pytest -q` — including the shape, gradient-penalty, loss-sign, and
+   featurization tests (`docs/EVALUATION.md` and `CLAUDE.md §6`).
+
+**Constraints:** no training, no GPU, no network calls in tests (mock external clients). Keep
+the job fast to respect the Actions minute budget. See `.github/workflows/ci.yml` in
+`docs/REPO_STRUCTURE.md`.
+
+---
+
+## 5.3 Training orchestration (Kaggle)
+
+The Kaggle notebook (`notebooks/kaggle_train.ipynb`) is a **thin entrypoint**:
+
+1. Install the package from the repo (or a pinned commit).
+2. Authenticate to W&B and HF via Kaggle Secrets (`WANDB_API_KEY`, `HF_TOKEN`).
+3. Pull the processed dataset (fingerprints, scaled conditions, scaler, manifest) from the HF
+   **dataset repo**.
+4. Run `scripts/train.py --config configs/default.yaml`, overriding any run-specific values.
+5. Stream metrics live to W&B: Wasserstein loss $(D_{real} - D_{fake})$, critic loss,
+   generator loss, gradient-penalty magnitude, per-epoch sample statistics, and periodic
+   diagnostics.
+6. On completion, if the run **beats the baseline** on the selection metric, push the best
+   checkpoint to the HF **model repo** with an updated model card.
+
+**Reproducibility:** the notebook logs the resolved config and the dataset manifest hash to
+W&B so a run can be traced to exact data + code + hyperparameters.
+
+Kicking off runs can be manual (open notebook, run all) or automated via the Kaggle API
+(`KAGGLE_USERNAME` / `KAGGLE_KEY`) from a local command or a scheduled workflow.
+
+---
+
+## 5.4 Model versioning & registry (Hugging Face Hub)
+
+- **When:** a training run's best checkpoint is promoted only if it improves the **selection
+  metric** (default: downstream augmentation lift; fall back to conditioning-fidelity error if
+  the downstream experiment is not yet wired). The promotion rule lives in the trainer's
+  checkpoint callback (`monitor` / `mode` in `configs/train.yaml`).
+- **What is pushed:** the `.pt` checkpoint (generator + critic + optimizer state + config
+  snapshot), plus a **model card** stating: dataset + manifest hash, config, W&B run URL, and
+  the headline evaluation metrics.
+- **How:** via `src/cgan_polymer/registry/hf_hub.py` using the `huggingface_hub` client. Model
+  weights are Git-LFS backed; never commit weights to the GitHub repo.
+
+---
+
+## 5.5 Continuous Deployment (Hugging Face Spaces)
+
+- A new model version in the HF **model repo** fires a **webhook** that triggers the Space to
+  rebuild.
+- The Space runs a Docker container serving the demo app (`app/app.py`) — Gradio for a UI, or
+  FastAPI for a JSON endpoint (see `docs/REPO_STRUCTURE.md` for `app/Dockerfile`).
+- The app loads the latest generator checkpoint **and the persisted scaler** from the model
+  repo, then exposes: choose a target property → sample $N$ synthetic fingerprints → show
+  diagnostics (bit-activation summary, oracle-recovered property, UMAP overlay).
+
+> ⚠️ **Deployment is a gated action.** Publishing a new public model version or a new public
+> Space build is a publish operation — a human confirms the promotion; agents propose it and
+> prepare the artifacts but do not auto-publish.
+
+---
+
+## 5.6 What runs where (summary)
+
+| Stage | Runs on | Entrypoint |
+|---|---|---|
+| Lint + unit tests | GitHub Actions | `.github/workflows/ci.yml` |
+| Data featurization | Local or Kaggle | `scripts/prepare_data.py` |
+| Training | Kaggle (T4 GPU) | `notebooks/kaggle_train.ipynb` → `scripts/train.py` |
+| Evaluation | Kaggle or local | `scripts/evaluate.py` |
+| Model promotion | Kaggle (end of run) | `scripts/push_model.py` / registry client |
+| Demo serving | HF Spaces (CPU) | `app/app.py` |
+
+---
+
+## 5.7 Reproducibility checklist (per run)
+
+- [ ] Config resolved and logged to W&B (secrets scrubbed).
+- [ ] Dataset manifest hash logged and matches the processed data used.
+- [ ] All RNGs seeded (`python`, `numpy`, `torch`, CUDA).
+- [ ] Package version / git commit recorded.
+- [ ] Best checkpoint + model card pushed only if the selection metric improved.
+- [ ] W&B run URL referenced in the model card.
