@@ -79,7 +79,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.2
   Acceptance: matches `docs/ARCHITECTURE.md §2.2/§2.5` (BatchNorm hidden layers, sigmoid head); `Generator(z, cond)` → `[B, 2048]` strictly in `(0,1)`.
 
-- [ ] **T2.2 — Critic**
+- [x] **T2.2 — Critic**
   Files: `src/cgan_polymer/models/discriminator.py`.
   Depends on: T0.2
   Acceptance: **LayerNorm** hidden layers, **linear** head; `Critic(x, cond)` → `[B, 1]`; a check/test confirms no `BatchNorm` module is present.
