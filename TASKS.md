@@ -74,7 +74,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 
 ## Phase 2 — Models
 
-- [ ] **T2.1 — Generator**
+- [x] **T2.1 — Generator**
   Files: `src/cgan_polymer/models/generator.py`.
   Depends on: T0.2
   Acceptance: matches `docs/ARCHITECTURE.md §2.2/§2.5` (BatchNorm hidden layers, sigmoid head); `Generator(z, cond)` → `[B, 2048]` strictly in `(0,1)`.
