@@ -31,7 +31,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.1
   Acceptance: returns a configured logger; W&B init helper strips secret env vars from any logged config; no network call in tests (mock W&B).
 
-- [ ] **T0.5 — CI workflow**
+- [x] **T0.5 — CI workflow**
   Files: `.github/workflows/ci.yml`.
   Depends on: T0.1
   Acceptance: workflow runs lint + `pytest` on push/PR; green on `main`.
