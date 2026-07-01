@@ -26,7 +26,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.1
   Acceptance: `seed_everything(seed)` seeds `random`, `numpy`, `torch`, and CUDA; deterministic tensor test passes.
 
-- [ ] **T0.4 — Logging + W&B init (secret-scrubbed)**
+- [x] **T0.4 — Logging + W&B init (secret-scrubbed)**
   Files: `src/cgan_polymer/utils/logging.py`.
   Depends on: T0.1
   Acceptance: returns a configured logger; W&B init helper strips secret env vars from any logged config; no network call in tests (mock W&B).
