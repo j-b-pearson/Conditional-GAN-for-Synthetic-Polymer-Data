@@ -23,8 +23,28 @@ def test_get_logger_returns_configured_logger() -> None:
 
     assert isinstance(logger, logging.Logger)
     assert logger.level == logging.DEBUG
-    # A handler is attached somewhere in the chain (root or the logger itself).
-    assert logger.handlers or logging.getLogger().handlers
+    assert len(logger.handlers) == 1
+
+
+def test_get_logger_configures_every_logger_regardless_of_call_order(capsys) -> None:
+    """A second, unrelated logger still gets a handler and emits INFO (no call-order bug)."""
+    first = get_logger("cgan_polymer.test_order_first")
+    second = get_logger("test_order_script")  # outside the package namespace
+
+    second.info("second-logger-info-visible")
+
+    assert len(first.handlers) == 1
+    assert len(second.handlers) == 1
+    assert "second-logger-info-visible" in capsys.readouterr().err
+
+
+def test_get_logger_is_idempotent_per_name() -> None:
+    """Repeated calls for the same name do not stack duplicate handlers."""
+    first = get_logger("cgan_polymer.test_idempotent")
+    again = get_logger("cgan_polymer.test_idempotent")
+
+    assert first is again
+    assert len(again.handlers) == 1
 
 
 def test_scrub_secrets_redacts_known_env_var_keys() -> None:

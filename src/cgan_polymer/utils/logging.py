@@ -42,12 +42,14 @@ REDACTED = "***REDACTED***"
 
 _DEFAULT_FORMAT = "%(asctime)s | %(levelname)-8s | %(name)s | %(message)s"
 
-# Track whether the root handler has been configured, so repeat calls don't duplicate it.
-_CONFIGURED = False
-
 
 def get_logger(name: str = "cgan_polymer", level: int = logging.INFO) -> logging.Logger:
-    """Return a configured logger, attaching a stream handler once per process.
+    """Return a configured logger, attaching a stream handler once per logger name.
+
+    Every logger obtained here gets its own handler (added only if it has none), so the
+    result does not depend on call order — e.g. a script's logger requested after a
+    library logger still emits INFO. ``propagate`` is disabled so a message is never
+    printed twice via an ancestor that also has a handler.
 
     Args:
         name: Logger name (usually the module or package name).
@@ -56,15 +58,13 @@ def get_logger(name: str = "cgan_polymer", level: int = logging.INFO) -> logging
     Returns:
         A :class:`logging.Logger` with a single stream handler and the project format.
     """
-    global _CONFIGURED
     logger = logging.getLogger(name)
     logger.setLevel(level)
-    if not _CONFIGURED and not logger.handlers:
+    if not logger.handlers:
         handler = logging.StreamHandler()
         handler.setFormatter(logging.Formatter(_DEFAULT_FORMAT))
         logger.addHandler(handler)
         logger.propagate = False
-        _CONFIGURED = True
     return logger
 
 
