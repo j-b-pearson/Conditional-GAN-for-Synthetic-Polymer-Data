@@ -274,6 +274,14 @@ model:
     norm: "layernorm"                # NOT batchnorm
     leaky_slope: 0.2
     output_activation: "none"
+  oracle:                            # eval-only property surrogate; never in the GAN loop
+    hidden_dims: [512, 128]
+    dropout: 0.1
+    fit:                             # passed as Oracle.fit(x, y, **oracle.fit)
+      epochs: 100
+      lr: 1.0e-3
+      weight_decay: 1.0e-5
+      batch_size: 256
 ```
 
 ### `configs/train.yaml`

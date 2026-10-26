@@ -56,20 +56,20 @@ class Oracle(nn.Module):
     def from_config(cls, cfg: Any) -> Oracle:
         """Construct an Oracle from a resolved config object.
 
-        Reads ``model.fingerprint_dim`` and, if present, an optional ``model.oracle``
-        block (``hidden_dims``, ``dropout``); otherwise uses the defaults. The oracle is
-        deliberately lightweight and its hyperparameters are not part of the core GAN
-        surface.
+        Reads ``model.fingerprint_dim`` and the ``model.oracle`` block (``hidden_dims``,
+        ``dropout``), so no dimensions are hardcoded at call sites. Training
+        hyperparameters live in ``model.oracle.fit`` and are passed to :meth:`fit`.
+
+        Raises:
+            AttributeError: The config has no ``model.oracle`` block (no silent defaults).
         """
         model = cfg.model
-        oracle_cfg = model.get("oracle") if hasattr(model, "get") else None
-        if oracle_cfg is not None:
-            hidden_dims = tuple(oracle_cfg.get("hidden_dims", (512, 128)))
-            dropout = oracle_cfg.get("dropout", 0.1)
-        else:
-            hidden_dims = (512, 128)
-            dropout = 0.1
-        return cls(fp_dim=model.fingerprint_dim, hidden_dims=hidden_dims, dropout=dropout)
+        oracle_cfg = model.oracle
+        return cls(
+            fp_dim=model.fingerprint_dim,
+            hidden_dims=tuple(oracle_cfg.hidden_dims),
+            dropout=oracle_cfg.dropout,
+        )
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Predict the property from a fingerprint.
@@ -87,10 +87,10 @@ class Oracle(nn.Module):
         x: torch.Tensor,
         y: torch.Tensor,
         *,
-        epochs: int = 100,
-        lr: float = 1.0e-3,
-        weight_decay: float = 1.0e-5,
-        batch_size: int = 256,
+        epochs: int,
+        lr: float,
+        weight_decay: float,
+        batch_size: int,
         device: torch.device | str = "cpu",
     ) -> list[float]:
         """Train the oracle on real ``(fingerprint, property)`` pairs.
@@ -98,6 +98,9 @@ class Oracle(nn.Module):
         Trains with Adam and mean-squared error. This is the only place the oracle sees
         data, and that data must be **real** (never synthetic) to keep the evaluation
         honest. After fitting, call :meth:`freeze` before using it for inference.
+
+        The training hyperparameters have no defaults: pass them from config, e.g.
+        ``oracle.fit(x, y, **cfg.model.oracle.fit.to_dict())``.
 
         Args:
             x: Real fingerprints, shape ``[N, fp_dim]``.
