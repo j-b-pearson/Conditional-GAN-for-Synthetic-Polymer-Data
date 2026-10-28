@@ -222,8 +222,19 @@ agent should be able to resume from this file alone.
 **Done:** Phase 0 complete (T0.1–T0.5), Phase 2 complete (T2.1–T2.4), and T3.1. The
 installable package, config loader, seeding, secret-scrubbed logging, CI, generator, critic,
 oracle, shape tests, and the WGAN-GP loss core + gradient penalty are implemented and unit
-tested. `ruff check` + `black --check` + `pytest -q` are all green locally (46 tests), and CI
+tested. `ruff check` + `black --check` + `pytest -q` are all green locally (53 tests), and CI
 is green on `main`.
+
+**Audit follow-ups (landed on the ticked cards):** T0.1 added `.pre-commit-config.yaml`
+(`make setup` previously broke every commit); T0.4 fixed `get_logger` so every logger gets a
+handler (previously only the first did); T2.4 moved oracle hyperparameters into
+`configs/model.yaml` (`model.oracle`, incl. `fit`) with no hardcoded fallback; T3.1 added GP
+tests against the real `Critic` and pinning evaluation at the interpolates.
+
+**Notes for T3.2 (trainer):** use `drop_last=True` (generator BatchNorm errors on a batch of
+1 in train mode); `amp: true` is the config default, so the CPU smoke run must disable or
+guard AMP; float32 sigmoid saturates to exactly 1.0 for logits ≳ 17, so "strictly in (0,1)"
+holds at init but not necessarily after training.
 
 **Next / not started (blocked on a human decision):**
 - **Phase 1 (data pipeline, T1.1–T1.6)** is blocked on the dataset choice: `DATA.md §3.7` is
