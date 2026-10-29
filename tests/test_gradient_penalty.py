@@ -158,3 +158,18 @@ def test_gradient_penalty_backprops_through_real_critic() -> None:
             continue
         assert param.grad is not None, f"no gradient reached critic parameter {name}"
         assert torch.isfinite(param.grad).all(), f"non-finite gradient in {name}"
+
+
+def test_gradient_penalty_can_return_mean_grad_norm() -> None:
+    """return_grad_norm adds the detached mean ||grad||: 3 for a 3-Lipschitz linear critic."""
+    torch.manual_seed(SEED)
+    critic = UnitNormLinearCritic(FP_DIM, scale=3.0).to(DEVICE).double()
+    real = torch.rand(BATCH, FP_DIM, dtype=torch.float64)
+    fake = torch.rand(BATCH, FP_DIM, dtype=torch.float64)
+    cond = torch.rand(BATCH, COND_DIM, dtype=torch.float64)
+
+    gp, grad_norm = gradient_penalty(critic, real, fake, cond, DEVICE, return_grad_norm=True)
+
+    assert abs(gp.item() - 4.0) < 1e-8
+    assert abs(grad_norm.item() - 3.0) < 1e-8
+    assert not grad_norm.requires_grad

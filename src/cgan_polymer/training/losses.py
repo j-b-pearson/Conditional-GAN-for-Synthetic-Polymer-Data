@@ -65,7 +65,9 @@ def gradient_penalty(
     fake: torch.Tensor,
     cond: torch.Tensor,
     device: torch.device | str,
-) -> torch.Tensor:
+    *,
+    return_grad_norm: bool = False,
+) -> torch.Tensor | tuple[torch.Tensor, torch.Tensor]:
     """Two-sided gradient penalty on interpolates between real and fake samples.
 
     Draws a per-sample ``eps ~ U(0, 1)``, forms interpolates ``x_hat = eps * real +
@@ -80,10 +82,13 @@ def gradient_penalty(
         fake: Generated samples, shape ``[B, fp_dim]`` (same shape as ``real``).
         cond: Conditioning, shape ``[B, cond_dim]``, held fixed through interpolation.
         device: Device on which to sample ``eps``.
+        return_grad_norm: Also return the detached mean ``||grad||_2`` over the batch (the
+            Tier-1 "critic gradient norm", which should sit near 1).
 
     Returns:
         A non-negative scalar: ``mean((||grad||_2 - 1) ** 2)``. Exactly 0 when the critic
-        is 1-Lipschitz along the interpolation directions.
+        is 1-Lipschitz along the interpolation directions. With ``return_grad_norm``, a
+        tuple ``(gp, mean_grad_norm)``.
     """
     batch_size = real.size(0)
     eps = torch.rand(batch_size, 1, device=device)
@@ -101,4 +106,7 @@ def gradient_penalty(
 
     grads = grads.view(batch_size, -1)
     grad_norm = grads.norm(2, dim=1)
-    return ((grad_norm - 1.0) ** 2).mean()
+    gp = ((grad_norm - 1.0) ** 2).mean()
+    if return_grad_norm:
+        return gp, grad_norm.detach().mean()
+    return gp

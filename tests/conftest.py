@@ -56,6 +56,24 @@ def write_raw_csv(path: Path, extra_rows: list[dict[str, Any]] | None = None) ->
     return path
 
 
+# Shrinks the model and run so trainer/entrypoint tests finish in seconds on CPU.
+TINY_TRAINING: dict[str, Any] = {
+    "data": {"fingerprint": {"n_bits": 64}},
+    "model": {
+        "z_dim": 8,
+        "fingerprint_dim": 64,
+        "generator": {"hidden_dims": [16, 32]},
+        "discriminator": {"hidden_dims": [32, 16]},
+    },
+    "train": {
+        "epochs": 2,
+        "batch_size": 8,
+        "n_critic": 2,
+        "log": {"log_every_steps": 1, "sample_every_epochs": 1, "eval_every_epochs": 1},
+    },
+}
+
+
 def _deep_update(base: dict[str, Any], updates: dict[str, Any]) -> dict[str, Any]:
     for key, value in updates.items():
         if isinstance(value, dict) and isinstance(base.get(key), dict):

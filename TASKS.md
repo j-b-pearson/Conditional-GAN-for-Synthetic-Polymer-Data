@@ -103,7 +103,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T2.1, T2.2
   Acceptance: `gradient_penalty(...)` returns a **non-negative scalar**, differentiates w.r.t. the interpolates, and is ≈0 for a constructed 1-Lipschitz critic; critic loss = `d_fake - d_real + λ·gp`, generator loss = `-d_fake` (sign tests pass).
 
-- [ ] **T3.2 — Trainer**
+- [x] **T3.2 — Trainer**
   Files: `src/cgan_polymer/training/trainer.py`.
   Depends on: T1.5, T3.1
   Acceptance: implements the `n_critic` loop, Adam with configured betas/LRs, optional AMP (GP grads in float32), Tier-1 logging to W&B, and NaN/Inf abort; runs a tiny CPU smoke run without error.
