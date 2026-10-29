@@ -1,0 +1,101 @@
+"""Shared fixtures: a tiny synthetic raw table in the real source's format, and configs.
+
+The raw fixture mimics ``HT_MD_polymer_properties.csv`` (long source column names,
+``[Ce]``/``[Th]`` attachment placeholders) so the column map and token normalization are
+exercised, but it is generated locally: unit tests never touch the network.
+"""
+
+from __future__ import annotations
+
+from collections.abc import Callable
+from pathlib import Path
+from typing import Any
+
+import pandas as pd
+import pytest
+import yaml
+
+from cgan_polymer.utils.config import Config, load_config
+
+CONFIGS_DIR = Path(__file__).resolve().parent.parent / "configs"
+
+RAW_SMILES = "SMILES (Atoms Ce and Th are placeholders for head and tail information, respectively)"
+RAW_TG = "Experiment Tg (K)"
+RAW_DENSITY = "Calculated density at 300K (g/cc)"
+
+_SUBSTITUENTS = [
+    "", "C", "CC", "CCC", "CCCC", "c1ccccc1", "Cl", "F", "O", "OC",
+    "C(=O)OC", "C#N", "C(=O)O", "OC(=O)C", "N", "CO", "c1ccc(C)cc1", "C(C)(C)C", "Br", "OCC",
+]  # fmt: skip
+_BACKBONES = ["[Ce]CC({s})[Th]", "[Ce]C(C)C({s})[Th]", "[Ce]CCC({s})[Th]"]
+
+
+def fixture_smiles() -> list[str]:
+    """60 distinct, valid repeat-unit SMILES with ``[Ce]``/``[Th]`` placeholders."""
+    smiles = []
+    for backbone in _BACKBONES:
+        for sub in _SUBSTITUENTS:
+            smiles.append(backbone.format(s=sub).replace("()", ""))
+    return smiles
+
+
+def write_raw_csv(path: Path, extra_rows: list[dict[str, Any]] | None = None) -> Path:
+    """Write the fixture raw CSV (plus optional extra rows, e.g. invalid SMILES)."""
+    rows = [
+        {
+            "sl_num": i + 1,
+            RAW_SMILES: smi,
+            RAW_TG: 200.0 + 5.0 * i,
+            RAW_DENSITY: 0.9 + 0.01 * (i % 13),
+            "Unused column": "ignored",
+        }
+        for i, smi in enumerate(fixture_smiles())
+    ]
+    rows += extra_rows or []
+    pd.DataFrame(rows).to_csv(path, index=False)
+    return path
+
+
+def _deep_update(base: dict[str, Any], updates: dict[str, Any]) -> dict[str, Any]:
+    for key, value in updates.items():
+        if isinstance(value, dict) and isinstance(base.get(key), dict):
+            _deep_update(base[key], value)
+        else:
+            base[key] = value
+    return base
+
+
+@pytest.fixture
+def raw_csv(tmp_path: Path) -> Path:
+    """Path to the fixture raw CSV (60 valid rows)."""
+    return write_raw_csv(tmp_path / "raw.csv")
+
+
+@pytest.fixture
+def make_config(tmp_path: Path, raw_csv: Path) -> Callable[..., Config]:
+    """Factory: the shipped config, pointed at the local fixture, with deep overrides.
+
+    Defaults to ``raw_source: local``, a tmp ``processed_dir``, 5 stratification bins (60
+    rows), and a small batch size.
+    """
+
+    def _make(overrides: dict[str, Any] | None = None) -> Config:
+        cfg = load_config(CONFIGS_DIR / "default.yaml").to_dict()
+        _deep_update(
+            cfg,
+            {
+                "data": {
+                    "raw_source": "local",
+                    "raw_path": str(raw_csv),
+                    "processed_dir": str(tmp_path / "processed"),
+                    "splits": {"stratify_bins": 5},
+                },
+                "train": {"batch_size": 8},
+            },
+        )
+        _deep_update(cfg, overrides or {})
+        path = tmp_path / "test_config.yaml"
+        path.write_text(yaml.safe_dump(cfg), encoding="utf-8")
+        return load_config(path)
+
+    return _make

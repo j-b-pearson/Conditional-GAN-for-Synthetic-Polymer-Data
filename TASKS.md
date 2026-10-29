@@ -45,7 +45,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.1
   Acceptance: source, license, property units, SMILES type, attachment-point policy, and scaler choice recorded. If no public dataset is chosen, a labeled synthetic placeholder is specified instead.
 
-- [ ] **T1.2 — Raw data loader**
+- [x] **T1.2 — Raw data loader**
   Files: `src/cgan_polymer/data/download.py`.
   Depends on: T0.2, T1.1
   Acceptance: `load_raw(cfg)` returns a DataFrame with the configured SMILES + property columns from the configured source (HF/URL/local); network mocked in tests.
