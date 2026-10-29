@@ -1,5 +1,5 @@
 train:
-  epochs: 50
+  epochs: 300                        # W plateaus ~epoch 100-200 on 3 batches/epoch (ARCHITECTURE §2.4)
   batch_size: 64                     # 256 default; reduced for ~250 training rows (DATA.md §3.7)
   n_critic: 5
   lambda_gp: 10.0

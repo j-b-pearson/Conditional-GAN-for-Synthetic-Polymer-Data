@@ -235,8 +235,8 @@ tests against the real `Critic` and pinning evaluation at the interpolates.
 A 1000-epoch probe (3,000 generator steps) stayed stable: GP ≈ 0.03, critic grad norm ≈ 1.14,
 and the Wasserstein estimate plateaus at ≈ 3.2–3.4 from roughly epoch 100–200 on. Generated
 fingerprints keep ~19–22 bits set vs ~25 real, with no all-zero collapse. With only 3 train
-batches per epoch, the spec default `train.epochs: 50` (ARCHITECTURE §2.4) stops before that
-plateau; consider ~200–300 once Phase 4 metrics can confirm sample quality. Real fingerprints
+batches per epoch, the old default `train.epochs: 50` stopped before that plateau, so the
+default is now 300 (ARCHITECTURE §2.4); confirm with Phase 4 metrics. Real fingerprints
 are very sparse (only 843 of 2048 bit positions ever active in train).
 
 **Selection metric:** `checkpoint.monitor` is `downstream_rmse_lift`, which does not exist

@@ -107,7 +107,13 @@ interpolation and the gradient is taken with respect to $\hat{x}$ only.
 - **Batch size:** 256 default (tune down for very small datasets).
 - **Mixed precision:** optional AMP; if enabled, keep the gradient-penalty computation in a
   regime that does not underflow (compute GP grads in float32).
-- **Epochs:** default 50 (surfaced in the UI as *Max Epochs*).
+- **Epochs:** default 300 (surfaced in the UI as *Max Epochs*). Raised from 50 on
+  2026-10-28: with the chosen dataset (`docs/DATA.md §3.7`, ~250 training rows at batch
+  size 64) an epoch is only 3 generator steps, so 50 epochs is 150 steps. A 1000-epoch
+  probe on the real data showed the Wasserstein estimate still falling at epoch 50 and
+  plateauing at ≈ 3.2–3.4 from roughly epoch 100–200 on, with GP ≈ 0.03, critic gradient
+  norm ≈ 1.14, and no divergence or collapse through epoch 1000. 300 epochs reaches that
+  plateau with margin; revisit if the dataset or batch size changes.
 
 ### Training loop (reference skeleton)
 
