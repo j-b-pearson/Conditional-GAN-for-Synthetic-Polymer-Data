@@ -27,10 +27,11 @@ cgan-polymer/
 │   ├── ROADMAP.md
 │   └── TASKS.md
 ├── configs/
-│   ├── default.yaml           # composes data + model + train
+│   ├── default.yaml           # composes data + model + train + eval
 │   ├── data.yaml
 │   ├── model.yaml
-│   └── train.yaml
+│   ├── train.yaml
+│   └── eval.yaml              # evaluation settings (Tiers 2, 3, 5)
 ├── src/
 │   └── cgan_polymer/
 │       ├── __init__.py
@@ -291,7 +292,7 @@ model:
       epochs: 100
       lr: 1.0e-3
       weight_decay: 1.0e-5
-      batch_size: 64                     # 256 default; reduced for ~250 training rows (DATA.md §3.7)
+      batch_size: 256
 ```
 
 ### `configs/train.yaml`
@@ -324,14 +325,46 @@ train:
     mode: "max"
 ```
 
+### `configs/eval.yaml`
+
+Optional for training (the loader requires only `data`, `model`, `train`); read by
+`src/cgan_polymer/evaluation/*`.
+
+```yaml
+eval:
+  seed: 42                           # sampling noise, sweep resampling, projections
+  binarize_threshold: 0.5            # CLAUDE.md §9: binarize only for fingerprint-space metrics
+  validity:
+    collapse:                        # degenerate-collapse flags (EVALUATION.md Tier 2)
+      max_all_zero_frac: 0.5         # flag if more synthetic fingerprints than this have no bits set
+      min_unique_frac: 0.5           # flag if fewer distinct binarized fingerprints than this
+      max_internal_tanimoto: 0.9     # flag if synthetic samples are this similar to each other
+  distribution:
+    mmd_kernel: "tanimoto"           # tanimoto | rbf (median-heuristic bandwidth); on binarized FPs
+    frechet_pca_dim: 32              # project onto top-k PCs fitted on the real set; null = full space
+    frechet_eps: 1.0e-6              # covariance offset if the matrix square root is not finite
+  conditioning:                      # Tier 3; oracles use model.oracle (EVALUATION.md Tier 3)
+    n_bins: 10                       # quantile bins per property sweep (deciles)
+    samples_per_bin: 64              # real condition rows resampled per bin
+    binarize_inputs: false           # oracle sees continuous generator output (CLAUDE.md §9)
+  visualize:                         # Tier 5; binarized FPs, Jaccard (1 - Tanimoto) distance
+    method: "umap"                   # umap | tsne
+    umap:                            # passed to umap.UMAP(**...)
+      n_neighbors: 15
+      min_dist: 0.1
+    tsne:                            # passed to sklearn TSNE(**...)
+      perplexity: 30
+```
+
 ### `configs/default.yaml`
 
 ```yaml
-# Top-level config: include the three below (via your loader's merge logic)
+# Top-level config: include the four below (via your loader's merge logic)
 defaults:
   - data
   - model
   - train
+  - eval
 # Loader responsibility: assert model.cond_dim == len(data.property_columns).
 ```
 
