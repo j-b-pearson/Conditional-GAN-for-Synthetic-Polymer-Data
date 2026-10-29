@@ -65,7 +65,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T1.4
   Acceptance: dataset yields `(fingerprint[2048], condition[d_c])` with correct dtype; `make_loaders(cfg)` returns train/val/test loaders; test asserts scaler round-trip `inverse_transform(transform(x)) ≈ x`.
 
-- [ ] **T1.6 — `prepare_data.py` entrypoint**
+- [x] **T1.6 — `prepare_data.py` entrypoint**
   Files: `scripts/prepare_data.py`.
   Depends on: T1.4
   Acceptance: `make data` writes the full `data/processed/` contract (`docs/DATA.md §3.6`); reruns are deterministic given the seed.
@@ -217,13 +217,13 @@ Keep this file authoritative: tick boxes as tasks land, and if a task is partial
 the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
 agent should be able to resume from this file alone.
 
-### Session status (updated as of the model + loss core build)
+### Session status (updated as of the Phase 1 data pipeline)
 
-**Done:** Phase 0 complete (T0.1–T0.5), Phase 2 complete (T2.1–T2.4), and T3.1. The
-installable package, config loader, seeding, secret-scrubbed logging, CI, generator, critic,
-oracle, shape tests, and the WGAN-GP loss core + gradient penalty are implemented and unit
-tested. `ruff check` + `black --check` + `pytest -q` are all green locally (53 tests), and CI
-is green on `main`.
+**Done:** Phase 0 (T0.1–T0.5), Phase 1 (T1.1–T1.6), Phase 2 (T2.1–T2.4), and T3.1. The
+dataset is chosen (`DATA.md §3.7`: Bicerano / HT-MD on HF, `Tg` + MD `density`, policy A,
+minmax [-1, 1]) and `make data` builds `data/processed/` deterministically: 315 raw → 313
+clean → 249 / 32 / 32. `ruff check` + `black --check` + `pytest -q` are green locally (96
+tests).
 
 **Audit follow-ups (landed on the ticked cards):** T0.1 added `.pre-commit-config.yaml`
 (`make setup` previously broke every commit); T0.4 fixed `get_logger` so every logger gets a
@@ -231,16 +231,14 @@ handler (previously only the first did); T2.4 moved oracle hyperparameters into
 `configs/model.yaml` (`model.oracle`, incl. `fit`) with no hardcoded fallback; T3.1 added GP
 tests against the real `Critic` and pinning evaluation at the interpolates.
 
-**Notes for T3.2 (trainer):** use `drop_last=True` (generator BatchNorm errors on a batch of
-1 in train mode); `amp: true` is the config default, so the CPU smoke run must disable or
-guard AMP; float32 sigmoid saturates to exactly 1.0 for logits ≳ 17, so "strictly in (0,1)"
-holds at init but not necessarily after training.
+**Notes for T3.2 (trainer):** `make_loaders` already uses `drop_last=True` (generator
+BatchNorm errors on a batch of 1) and `train.batch_size` is 64 (3 train batches/epoch);
+`amp: true` is the config default, so the CPU smoke run must disable or guard AMP; float32
+sigmoid saturates to exactly 1.0 for logits ≳ 17, so "strictly in (0,1)" holds at init but
+not necessarily after training. Real fingerprints are very sparse (mean ~26 / 2048 bits set;
+only 843 bit positions ever active in train), which is relevant to Tier-2 bit statistics.
 
-**Next / not started (blocked on a human decision):**
-- **Phase 1 (data pipeline, T1.1–T1.6)** is blocked on the dataset choice: `DATA.md §3.7` is
-  still `_TBD_`. T1.1 (fill in the decision record) must come first; it unblocks T1.2/T1.3
-  (loader + featurizer), then T1.4–T1.6. Do not implement Phase 1 until §3.7 is filled.
-- **T3.2 (trainer)** depends on T1.5 (dataset/loaders) and T3.1. It cannot start until Phase 1
-  lands, so it is also gated behind the dataset decision.
-- Everything downstream (Phase 4 evaluation, Phase 5 registry, Phase 6 deploy, Phase 7
-  hardening) follows the existing dependency chain.
+**Next:** T3.2 (trainer) is unblocked (depends on T1.5 + T3.1). Then T3.3–T3.4, and Phase 4
+evaluation. Open questions for T4.3: the oracle predicts one property, so decide one oracle per
+property column vs `Tg` only. Before Phase 5 publishing: confirm the upstream license of the
+Bicerano / HT-MD data (the MIT license is asserted by the HF uploader only).
