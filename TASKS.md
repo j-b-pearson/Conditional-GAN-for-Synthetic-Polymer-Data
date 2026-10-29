@@ -55,7 +55,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.2, T1.1
   Acceptance: produces a fingerprint of the configured length; applies the recorded attachment-point policy; **drops (does not zero-fill) invalid SMILES** and returns `None` for them; test asserts wildcard `[*]` SMILES do not crash and length is correct.
 
-- [ ] **T1.4 — Preprocess: scale + split + manifest**
+- [x] **T1.4 — Preprocess: scale + split + manifest**
   Files: `src/cgan_polymer/data/preprocess.py`.
   Depends on: T1.3
   Acceptance: fits the scaler on **train only**, persists it (`condition_scaler.joblib`), writes stratified split indices and `featurization_manifest.json`; logs and thresholds the invalid-SMILES fraction.
