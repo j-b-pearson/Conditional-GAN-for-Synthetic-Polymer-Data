@@ -93,8 +93,8 @@ def raw_csv(tmp_path: Path) -> Path:
 def make_config(tmp_path: Path, raw_csv: Path) -> Callable[..., Config]:
     """Factory: the shipped config, pointed at the local fixture, with deep overrides.
 
-    Defaults to ``raw_source: local``, a tmp ``processed_dir``, 5 stratification bins (60
-    rows), and a small batch size.
+    Defaults to ``raw_source: local``, a tmp ``processed_dir``, a tmp checkpoint dir,
+    5 stratification bins (60 rows), and a small batch size.
     """
 
     def _make(overrides: dict[str, Any] | None = None) -> Config:
@@ -108,7 +108,10 @@ def make_config(tmp_path: Path, raw_csv: Path) -> Callable[..., Config]:
                     "processed_dir": str(tmp_path / "processed"),
                     "splits": {"stratify_bins": 5},
                 },
-                "train": {"batch_size": 8},
+                "train": {
+                    "batch_size": 8,
+                    "checkpoint": {"dir": str(tmp_path / "checkpoints")},
+                },
             },
         )
         _deep_update(cfg, overrides or {})

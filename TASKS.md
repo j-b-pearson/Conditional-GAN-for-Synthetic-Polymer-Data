@@ -108,7 +108,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T1.5, T3.1
   Acceptance: implements the `n_critic` loop, Adam with configured betas/LRs, optional AMP (GP grads in float32), Tier-1 logging to W&B, and NaN/Inf abort; runs a tiny CPU smoke run without error.
 
-- [ ] **T3.3 — Checkpoint & promotion callback**
+- [x] **T3.3 — Checkpoint & promotion callback**
   Files: `src/cgan_polymer/training/callbacks.py`.
   Depends on: T3.2
   Acceptance: saves checkpoints (G+D+opt+config), keeps last N, tracks `monitor`/`mode`, and marks a `best.pt` by the selection metric.
