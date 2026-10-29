@@ -50,7 +50,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T0.2, T1.1
   Acceptance: `load_raw(cfg)` returns a DataFrame with the configured SMILES + property columns from the configured source (HF/URL/local); network mocked in tests.
 
-- [ ] **T1.3 — Featurizer (SMILES → Morgan fingerprint)**
+- [x] **T1.3 — Featurizer (SMILES → Morgan fingerprint)**
   Files: `src/cgan_polymer/data/featurize.py`, `tests/test_featurize.py`.
   Depends on: T0.2, T1.1
   Acceptance: produces a fingerprint of the configured length; applies the recorded attachment-point policy; **drops (does not zero-fill) invalid SMILES** and returns `None` for them; test asserts wildcard `[*]` SMILES do not crash and length is correct.
