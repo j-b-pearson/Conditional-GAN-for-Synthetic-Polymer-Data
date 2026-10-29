@@ -60,7 +60,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T1.3
   Acceptance: fits the scaler on **train only**, persists it (`condition_scaler.joblib`), writes stratified split indices and `featurization_manifest.json`; logs and thresholds the invalid-SMILES fraction.
 
-- [ ] **T1.5 — Torch dataset & loaders**
+- [x] **T1.5 — Torch dataset & loaders**
   Files: `src/cgan_polymer/data/dataset.py`, `tests/test_dataset.py`.
   Depends on: T1.4
   Acceptance: dataset yields `(fingerprint[2048], condition[d_c])` with correct dtype; `make_loaders(cfg)` returns train/val/test loaders; test asserts scaler round-trip `inverse_transform(transform(x)) ≈ x`.
