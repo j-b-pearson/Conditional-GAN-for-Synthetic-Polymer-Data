@@ -5,3 +5,7 @@ eval:
       max_all_zero_frac: 0.5         # flag if more synthetic fingerprints than this have no bits set
       min_unique_frac: 0.5           # flag if fewer distinct binarized fingerprints than this
       max_internal_tanimoto: 0.9     # flag if synthetic samples are this similar to each other
+  distribution:
+    mmd_kernel: "tanimoto"           # tanimoto | rbf (median-heuristic bandwidth); on binarized FPs
+    frechet_pca_dim: 32              # project onto top-k PCs fitted on the real set; null = full space
+    frechet_eps: 1.0e-6              # covariance offset if the matrix square root is not finite

@@ -127,7 +127,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T2.1
   Acceptance: binarizes generator output at 0.5; reports per-bit activation profile, mean bits-set, and nearest-neighbor + mean Tanimoto vs the real set; flags degenerate collapse.
 
-- [ ] **T4.2 — Distributional metrics (MMD + Fréchet-in-FP)**
+- [x] **T4.2 — Distributional metrics (MMD + Fréchet-in-FP)**
   Files: `src/cgan_polymer/evaluation/distribution.py`.
   Depends on: T2.1
   Acceptance: computes kernel MMD and the FID-formula distance on fingerprint vectors between real and synthetic sets; **no FCD implemented** (documented why in code comment referencing `docs/EVALUATION.md`).
