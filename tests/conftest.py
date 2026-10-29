@@ -7,6 +7,7 @@ exercised, but it is generated locally: unit tests never touch the network.
 
 from __future__ import annotations
 
+import logging
 from collections.abc import Callable
 from pathlib import Path
 from typing import Any
@@ -81,6 +82,25 @@ def _deep_update(base: dict[str, Any], updates: dict[str, Any]) -> dict[str, Any
         else:
             base[key] = value
     return base
+
+
+@pytest.fixture(autouse=True)
+def _isolate_package_logger():
+    """Undo entrypoints' ``get_logger("cgan_polymer")`` after each test.
+
+    That call gives the package logger its own handler and ``propagate=False``, which would
+    hide later tests' library log records from ``caplog`` (it listens on the root logger).
+    """
+    package_logger = logging.getLogger("cgan_polymer")
+    handlers, propagate, level = (
+        list(package_logger.handlers),
+        package_logger.propagate,
+        package_logger.level,
+    )
+    yield
+    package_logger.handlers[:] = handlers
+    package_logger.propagate = propagate
+    package_logger.setLevel(level)
 
 
 @pytest.fixture

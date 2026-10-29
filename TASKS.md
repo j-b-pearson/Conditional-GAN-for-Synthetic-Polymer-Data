@@ -217,13 +217,13 @@ Keep this file authoritative: tick boxes as tasks land, and if a task is partial
 the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
 agent should be able to resume from this file alone.
 
-### Session status (updated as of the Phase 1 data pipeline)
+### Session status (updated as of Phase 3: trainer, checkpoints, train.py)
 
-**Done:** Phase 0 (T0.1–T0.5), Phase 1 (T1.1–T1.6), Phase 2 (T2.1–T2.4), and T3.1. The
-dataset is chosen (`DATA.md §3.7`: Bicerano / HT-MD on HF, `Tg` + MD `density`, policy A,
-minmax [-1, 1]) and `make data` builds `data/processed/` deterministically: 315 raw → 313
-clean → 249 / 32 / 32. `ruff check` + `black --check` + `pytest -q` are green locally (96
-tests).
+**Done:** Phase 0 (T0.1–T0.5), Phase 1 (T1.1–T1.6), Phase 2 (T2.1–T2.4), and Phase 3
+(T3.1–T3.4). `make data` builds the processed Bicerano / HT-MD dataset (315 raw → 313 clean →
+249 / 32 / 32; see `DATA.md §3.7`), and `make train` trains end to end, streaming Tier-1
+metrics to W&B and writing checkpoints. `ruff check` + `black --check` + `pytest -q` are green
+locally (120 tests; the CUDA AMP test is skipped on CPU-only CI).
 
 **Audit follow-ups (landed on the ticked cards):** T0.1 added `.pre-commit-config.yaml`
 (`make setup` previously broke every commit); T0.4 fixed `get_logger` so every logger gets a
@@ -231,14 +231,21 @@ handler (previously only the first did); T2.4 moved oracle hyperparameters into
 `configs/model.yaml` (`model.oracle`, incl. `fit`) with no hardcoded fallback; T3.1 added GP
 tests against the real `Critic` and pinning evaluation at the interpolates.
 
-**Notes for T3.2 (trainer):** `make_loaders` already uses `drop_last=True` (generator
-BatchNorm errors on a batch of 1) and `train.batch_size` is 64 (3 train batches/epoch);
-`amp: true` is the config default, so the CPU smoke run must disable or guard AMP; float32
-sigmoid saturates to exactly 1.0 for logits ≳ 17, so "strictly in (0,1)" holds at init but
-not necessarily after training. Real fingerprints are very sparse (mean ~26 / 2048 bits set;
-only 843 bit positions ever active in train), which is relevant to Tier-2 bit statistics.
+**Training observations (real data, RTX 5070, AMP on):** 50 epochs ≈ 14 s, finite throughout.
+A 1000-epoch probe (3,000 generator steps) stayed stable: GP ≈ 0.03, critic grad norm ≈ 1.14,
+and the Wasserstein estimate plateaus at ≈ 3.2–3.4 from roughly epoch 100–200 on. Generated
+fingerprints keep ~19–22 bits set vs ~25 real, with no all-zero collapse. With only 3 train
+batches per epoch, the spec default `train.epochs: 50` (ARCHITECTURE §2.4) stops before that
+plateau; consider ~200–300 once Phase 4 metrics can confirm sample quality. Real fingerprints
+are very sparse (only 843 of 2048 bit positions ever active in train).
 
-**Next:** T3.2 (trainer) is unblocked (depends on T1.5 + T3.1). Then T3.3–T3.4, and Phase 4
-evaluation. Open questions for T4.3: the oracle predicts one property, so decide one oracle per
-property column vs `Tg` only. Before Phase 5 publishing: confirm the upstream license of the
-Bicerano / HT-MD data (the MIT license is asserted by the HF uploader only).
+**Selection metric:** `checkpoint.monitor` is `downstream_rmse_lift`, which does not exist
+until T4.4. Until then `CheckpointCallback` warns once and writes no `best.pt` (periodic +
+final checkpoints are still written). Per MLOPS §5.4, wire it via the Trainer's `eval_fn`
+hook in T4.6 (fall back to the conditioning-fidelity error from T4.3 if T4.4 is not ready).
+
+**Next:** Phase 4 evaluation. T4.1, T4.2, and T4.5 depend only on T2.1; T4.3 needs T2.4; T4.4
+needs T1.5. T5.1 (HF registry) is unblocked by T3.3. Open question for T4.3: the oracle
+predicts one property, so decide one oracle per property column vs `Tg` only. Before Phase 5
+publishing: confirm the upstream license of the Bicerano / HT-MD data (the MIT license is
+asserted by the HF uploader only).
