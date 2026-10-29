@@ -163,9 +163,8 @@ Decided 2026-10-28 (the maintainer delegated the choice).
   2021; preprint on ChemRxiv).
 - **License & permitted use:** MIT, as declared on the Hugging Face dataset card. Permits use,
   modification, and redistribution of derived fingerprints with attribution.
-  ⚠️ The MIT license is asserted by the HF uploader; the license of the upstream paper's
-  supplementary data was **not** independently verified. Confirm before publishing the derived
-  dataset publicly (Phase 5).
+  License for this use (including publishing derived fingerprints in Phase 5) confirmed by
+  the maintainer on 2026-10-28.
 - **Property columns & units:** `Tg` ← `Experiment Tg (K)`, glass transition temperature in
   **K** (130–685 K, complete). `density` ← `Calculated density at 300K (g/cc)`, MD-computed
   density at 300 K in **g/cm³** (0.82–2.05, complete). No $M_w$ column exists in this source,

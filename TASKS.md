@@ -246,6 +246,5 @@ hook in T4.6 (fall back to the conditioning-fidelity error from T4.3 if T4.4 is 
 
 **Next:** Phase 4 evaluation. T4.1, T4.2, and T4.5 depend only on T2.1; T4.3 needs T2.4; T4.4
 needs T1.5. T5.1 (HF registry) is unblocked by T3.3. Open question for T4.3: the oracle
-predicts one property, so decide one oracle per property column vs `Tg` only. Before Phase 5
-publishing: confirm the upstream license of the Bicerano / HT-MD data (the MIT license is
-asserted by the HF uploader only).
+predicts one property, so decide one oracle per property column vs `Tg` only. The dataset license
+was confirmed by the maintainer on 2026-10-28 (`DATA.md §3.7`).
