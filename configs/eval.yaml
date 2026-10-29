@@ -14,3 +14,10 @@ eval:
     n_bins: 10                       # quantile bins per property sweep (deciles)
     samples_per_bin: 64              # real condition rows resampled per bin
     binarize_inputs: false           # oracle sees continuous generator output (CLAUDE.md §9)
+  visualize:                         # Tier 5; binarized FPs, Jaccard (1 - Tanimoto) distance
+    method: "umap"                   # umap | tsne
+    umap:                            # passed to umap.UMAP(**...)
+      n_neighbors: 15
+      min_dist: 0.1
+    tsne:                            # passed to sklearn TSNE(**...)
+      perplexity: 30

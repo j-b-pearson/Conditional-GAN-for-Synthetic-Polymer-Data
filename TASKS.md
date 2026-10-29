@@ -142,7 +142,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T2.1, T1.5
   Acceptance: trains a downstream regressor on real-only vs real+synthetic, evaluates on the **sacred real test split**, reports lift as mean ± std over ≥ N seeds; also computes the TSTR sanity variant.
 
-- [ ] **T4.5 — Visualization**
+- [x] **T4.5 — Visualization**
   Files: `src/cgan_polymer/evaluation/visualize.py`.
   Depends on: T2.1
   Acceptance: UMAP/t-SNE overlay of real vs synthetic (colored by source, and optionally by property) logged to W&B.
