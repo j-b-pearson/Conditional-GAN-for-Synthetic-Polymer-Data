@@ -122,7 +122,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 
 ## Phase 4 — Evaluation
 
-- [ ] **T4.1 — Validity metrics**
+- [x] **T4.1 — Validity metrics**
   Files: `src/cgan_polymer/evaluation/validity.py`.
   Depends on: T2.1
   Acceptance: binarizes generator output at 0.5; reports per-bit activation profile, mean bits-set, and nearest-neighbor + mean Tanimoto vs the real set; flags degenerate collapse.

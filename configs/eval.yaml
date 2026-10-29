@@ -1,0 +1,7 @@
+eval:
+  binarize_threshold: 0.5            # CLAUDE.md §9: binarize only for fingerprint-space metrics
+  validity:
+    collapse:                        # degenerate-collapse flags (EVALUATION.md Tier 2)
+      max_all_zero_frac: 0.5         # flag if more synthetic fingerprints than this have no bits set
+      min_unique_frac: 0.5           # flag if fewer distinct binarized fingerprints than this
+      max_internal_tanimoto: 0.9     # flag if synthetic samples are this similar to each other

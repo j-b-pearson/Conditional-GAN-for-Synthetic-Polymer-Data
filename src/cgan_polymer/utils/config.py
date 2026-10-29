@@ -22,7 +22,8 @@ from typing import Any
 
 import yaml
 
-# Section keys that a composed ``default.yaml`` may pull in via ``defaults:``.
+# Sections every resolved config must contain. ``eval`` (configs/eval.yaml) is composed by
+# ``default.yaml`` too but is optional here: only the evaluation code reads it.
 _KNOWN_SECTIONS: tuple[str, ...] = ("data", "model", "train")
 
 
