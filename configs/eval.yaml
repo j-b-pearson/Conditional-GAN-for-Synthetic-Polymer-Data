@@ -1,4 +1,5 @@
 eval:
+  seed: 42                           # sampling noise, sweep resampling, projections
   binarize_threshold: 0.5            # CLAUDE.md §9: binarize only for fingerprint-space metrics
   validity:
     collapse:                        # degenerate-collapse flags (EVALUATION.md Tier 2)
@@ -9,3 +10,7 @@ eval:
     mmd_kernel: "tanimoto"           # tanimoto | rbf (median-heuristic bandwidth); on binarized FPs
     frechet_pca_dim: 32              # project onto top-k PCs fitted on the real set; null = full space
     frechet_eps: 1.0e-6              # covariance offset if the matrix square root is not finite
+  conditioning:                      # Tier 3; oracles use model.oracle (EVALUATION.md Tier 3)
+    n_bins: 10                       # quantile bins per property sweep (deciles)
+    samples_per_bin: 64              # real condition rows resampled per bin
+    binarize_inputs: false           # oracle sees continuous generator output (CLAUDE.md §9)

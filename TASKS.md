@@ -132,7 +132,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T2.1
   Acceptance: computes kernel MMD and the FID-formula distance on fingerprint vectors between real and synthetic sets; **no FCD implemented** (documented why in code comment referencing `docs/EVALUATION.md`).
 
-- [ ] **T4.3 — Conditioning fidelity (oracle)**
+- [x] **T4.3 — Conditioning fidelity (oracle)**
   Files: `src/cgan_polymer/evaluation/conditioning.py`.
   Depends on: T2.1, T2.4
   Acceptance: one frozen oracle per `data.property_columns` entry, fit on train only (shared `model.oracle` hyperparameters, no new config); reports each oracle's real-val MAE/RMSE as the noise floor; sweeps each property by decile using real condition pairs from that bin (no synthetic grid); reports requested-vs-recovered MAE/RMSE per property and per bin in real units (via the persisted scaler) + scatter; beats a shuffled-condition baseline. Procedure: `docs/EVALUATION.md` Tier 3.
