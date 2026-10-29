@@ -311,7 +311,8 @@ train:
   seed: 42
   log:
     wandb_project: "cgan-polymer"
-    wandb_entity: "<your-wandb-entity>"
+    wandb_entity: null                 # null -> WANDB_ENTITY env var / your W&B default
+    wandb_mode: "online"               # online | offline | disabled (no network)
     log_every_steps: 50
     sample_every_epochs: 5
     eval_every_epochs: 10

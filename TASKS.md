@@ -113,7 +113,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T3.2
   Acceptance: saves checkpoints (G+D+opt+config), keeps last N, tracks `monitor`/`mode`, and marks a `best.pt` by the selection metric.
 
-- [ ] **T3.4 — `train.py` entrypoint**
+- [x] **T3.4 — `train.py` entrypoint**
   Files: `scripts/train.py`.
   Depends on: T3.2, T3.3
   Acceptance: `make train` runs from config; logs resolved config (secrets scrubbed) + dataset manifest hash to W&B; a short run completes and writes a checkpoint.
