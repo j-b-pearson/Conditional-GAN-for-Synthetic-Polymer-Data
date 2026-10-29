@@ -62,12 +62,37 @@ Does the generator actually respect the requested property? Uses the **Property 
 small MLP trained once on real data mapping fingerprint → property, then frozen
 (`docs/ARCHITECTURE.md §2.6`).
 
+**Oracle setup (decided 2026-10-28):** one single-output oracle **per conditioning column**
+(`data.property_columns`, currently `Tg` and `density`), each `Oracle(x) -> [B, 1]` with the
+shared `model.oracle` hyperparameters.
+- *Why not `Tg` only:* $G$ is conditioned on both properties. With only a $T_g$ oracle,
+  nothing checks the density condition. $G$ could ignore it and Tier 3 would still pass.
+- *Why not one multi-output oracle:* it would change the `Oracle(x) -> [B, 1]` contract in
+  `ARCHITECTURE.md §2.6` for no gain. Separate oracles give the per-property error breakdown
+  directly, and each trains in seconds on ~250 rows.
+- $T_g$ is the headline number, because $T_g$ is also the Tier-4 downstream target. Density
+  is reported alongside it.
+
 **Procedure:**
-1. Choose a grid of target property values spanning the real range (e.g. $T_g$ deciles).
-2. For each target $y$, generate a batch of synthetic fingerprints conditioned on $y$.
-3. Pass them through the oracle to get $\hat{y}$.
-4. Report **conditioning error** = MAE / RMSE between requested $y$ (inverse-scaled to real
-   units) and oracle-recovered $\hat{y}$, plus a scatter of requested vs recovered.
+1. Fit each oracle on the **train split only** (real data), then freeze it.
+2. **Oracle noise floor:** report each oracle's MAE / RMSE on the real **val** split (real
+   units). This is the best conditioning error the oracle can measure. Read the generator's
+   error against it, not against zero. Use val, not test, so the test split stays untouched
+   for Tier 4.
+3. **Property sweep using real condition pairs:** bin the swept property into deciles. For
+   each bin, take the real `(Tg, density)` pairs that fall in it (resampled to a fixed batch
+   size) as the conditions. Do not use a synthetic grid that holds the other property fixed:
+   the properties are correlated (train split: Pearson $r \approx 0.34$, Spearman
+   $\rho \approx 0.50$), so a grid asks for combinations that do not occur in real polymers.
+4. Generate a batch per bin, pass it through each oracle to get $\hat{y}$, and inverse-scale
+   both requested $y$ and $\hat{y}$ to real units **with the persisted scaler** (the scaler is
+   joint over all columns, so inverse-transform the full `[N, d_c]` array).
+5. Report **conditioning error** = MAE / RMSE between requested $y$ and recovered $\hat{y}$,
+   per property and per bin, plus a requested-vs-recovered scatter per property.
+6. **Shuffled-condition baseline:** repeat steps 4–5 with the condition rows permuted across
+   samples (each fingerprint is generated for a random other real condition), and score it
+   against the original requested $y$. This is the unconditional baseline: a generator that
+   ignores its conditioning scores the same with and without the shuffle.
 
 **Interpretation & caveats:**
 - The oracle is itself imperfect, so residual error is expected; the signal is *trend* — error
@@ -76,7 +101,8 @@ small MLP trained once on real data mapping fingerprint → property, then froze
 - The oracle is **never** used as a training signal for $G$ (that would invite the generator to
   fool the oracle rather than model chemistry).
 
-**Pass condition:** conditioning error is low and uniform across the property range; a
+**Pass condition:** for each property, conditioning error is clearly below the
+shuffled-condition baseline, near the oracle noise floor, and roughly uniform across bins; the
 requested-vs-recovered scatter tracks the diagonal.
 
 ---

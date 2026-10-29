@@ -135,7 +135,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 - [ ] **T4.3 — Conditioning fidelity (oracle)**
   Files: `src/cgan_polymer/evaluation/conditioning.py`.
   Depends on: T2.1, T2.4
-  Acceptance: sweeps a property grid, generates per-target batches, runs the frozen oracle, reports requested-vs-recovered MAE/RMSE (in real units) + scatter; beats an unconditional baseline.
+  Acceptance: one frozen oracle per `data.property_columns` entry, fit on train only (shared `model.oracle` hyperparameters, no new config); reports each oracle's real-val MAE/RMSE as the noise floor; sweeps each property by decile using real condition pairs from that bin (no synthetic grid); reports requested-vs-recovered MAE/RMSE per property and per bin in real units (via the persisted scaler) + scatter; beats a shuffled-condition baseline. Procedure: `docs/EVALUATION.md` Tier 3.
 
 - [ ] **T4.4 — Downstream augmentation lift (north star)**
   Files: `src/cgan_polymer/evaluation/downstream.py`.
@@ -245,6 +245,6 @@ final checkpoints are still written). Per MLOPS §5.4, wire it via the Trainer's
 hook in T4.6 (fall back to the conditioning-fidelity error from T4.3 if T4.4 is not ready).
 
 **Next:** Phase 4 evaluation. T4.1, T4.2, and T4.5 depend only on T2.1; T4.3 needs T2.4; T4.4
-needs T1.5. T5.1 (HF registry) is unblocked by T3.3. Open question for T4.3: the oracle
-predicts one property, so decide one oracle per property column vs `Tg` only. The dataset license
+needs T1.5. T5.1 (HF registry) is unblocked by T3.3. T4.3 oracle setup decided 2026-10-28:
+one oracle per property column, with a shuffled-condition baseline (`EVALUATION.md` Tier 3). The dataset license
 was confirmed by the maintainer on 2026-10-28 (`DATA.md §3.7`).

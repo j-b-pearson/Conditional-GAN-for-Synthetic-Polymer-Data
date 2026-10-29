@@ -229,7 +229,9 @@ A separate, lightweight surrogate used **only for evaluation** — never inside 
 loop. It is a small MLP mapping fingerprint → property, trained on the real dataset:
 
 - Input: fingerprint $x \in \mathbb{R}^{2048}$ (continuous for training convenience).
-- Output: predicted property (e.g. $\hat{T_g}$).
+- Output: one predicted property (e.g. $\hat{T_g}$), shape `[B, 1]`. With $d_c > 1$
+  conditioning columns, train **one oracle per column** rather than one multi-output model
+  (rationale in `docs/EVALUATION.md` Tier 3).
 - Use: pass generated fingerprints through the oracle and compare the recovered property to
   the requested conditioning value $y$. Small error ⇒ the conditioning mechanism works. See
   `docs/EVALUATION.md`.
