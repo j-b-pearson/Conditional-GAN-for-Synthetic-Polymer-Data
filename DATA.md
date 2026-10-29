@@ -151,11 +151,43 @@ comparing like with like.
 
 > Complete this section before implementing `src/cgan_polymer/data/download.py`.
 
-- **Source name / URL:** _TBD_
-- **License & permitted use:** _TBD_
-- **Property columns & units:** _TBD (e.g. `Tg` in K)_
-- **SMILES type:** _monomer / repeat-unit / polymer; attachment points present? Y/N_
-- **Attachment-point policy chosen:** _A (as-is) / B (cap with __)_
-- **Scaler chosen:** _minmax [-1,1] / standard_
-- **Row count after cleaning:** _TBD_
-- **Notes / caveats:** _TBD_
+Decided 2026-10-28 (the maintainer delegated the choice).
+
+- **Source name / URL:** Bicerano / HT-MD polymer properties, Hugging Face dataset
+  [`AdrianM0/bicerano_polymers`](https://huggingface.co/datasets/AdrianM0/bicerano_polymers),
+  file `HT_MD_polymer_properties.csv`, pinned to revision
+  `10338f3f6e933a5cd1105c4a8571a873aecb4f12`. 315 homopolymers: the experimental $T_g$ values
+  come from Bicerano's *Prediction of Polymer Properties*; the MD-calculated properties come
+  from Afzal et al., "High-Throughput Molecular Dynamics Simulations and Validation of
+  Thermophysical Properties of Polymers for Various Applications" (ACS Appl. Polym. Mater.,
+  2021; preprint on ChemRxiv).
+- **License & permitted use:** MIT, as declared on the Hugging Face dataset card. Permits use,
+  modification, and redistribution of derived fingerprints with attribution.
+  ⚠️ The MIT license is asserted by the HF uploader; the license of the upstream paper's
+  supplementary data was **not** independently verified. Confirm before publishing the derived
+  dataset publicly (Phase 5).
+- **Property columns & units:** `Tg` ← `Experiment Tg (K)`, glass transition temperature in
+  **K** (130–685 K, complete). `density` ← `Calculated density at 300K (g/cc)`, MD-computed
+  density at 300 K in **g/cm³** (0.82–2.05, complete). No $M_w$ column exists in this source,
+  so the second condition is density ($d_c = 2$). The experimental density column was rejected
+  (only 117/315 rows populated). Pearson r(Tg, density) ≈ 0.34, so the two conditions carry
+  largely independent information.
+- **SMILES type:** repeat-unit SMILES. Attachment points present: **Y**, but encoded as the
+  placeholder atoms `[Ce]` (head) and `[Th]` (tail), exactly one of each per row. The loader
+  normalizes both to the standard `*` dummy atom (`data.attachment_tokens`), since featurizing
+  them as real cerium/thorium atoms would be chemically wrong.
+- **Attachment-point policy chosen:** **A (as-is)**: keep the `*` dummy atoms and let them
+  contribute their own bits. Applied identically to all real and comparison data. Option B
+  (`cap`, using `data.fingerprint.cap_atom`) is implemented and tested but not used.
+- **Scaler chosen:** minmax to [-1, 1], fit on the training split only.
+- **Row count after cleaning:** 313 (315 raw − 2; 0 invalid SMILES). Rows whose
+  (normalized) SMILES is duplicated are **all** dropped, because a duplicate carries
+  conflicting labels: here "Poly(vinyl acetal)" reuses the poly(vinyl acetate) SMILES
+  `[Ce]CC(OC(=O)C)[Th]` with $T_g$ 355 K vs 301 K, a source error. Keeping either would mean
+  arbitrarily trusting one label.
+- **Notes / caveats:** Small-data regime: 80/10/10 splits give ~250/31/32 rows, so
+  `train.batch_size` is reduced from 256 to 64 (ARCHITECTURE §2.4 says to tune it down for
+  very small datasets). Experimental $T_g$ is the downstream (Tier-4) target. Mixing an
+  experimental condition ($T_g$) with a simulated one (density) is deliberate, because density
+  is the only other fully populated property; it is documented here so results are read
+  accordingly.

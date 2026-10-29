@@ -1,6 +1,6 @@
 train:
   epochs: 50
-  batch_size: 256
+  batch_size: 64                     # 256 default; reduced for ~250 training rows (DATA.md §3.7)
   n_critic: 5
   lambda_gp: 10.0
   amp: true

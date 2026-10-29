@@ -234,10 +234,20 @@ KAGGLE_KEY=
 
 ```yaml
 data:
+  # Source: see DATA.md §3.7 (decision record). MIT per the HF dataset card.
   raw_source: "huggingface"          # huggingface | url | local
-  hf_dataset_repo: "<org>/<polymer-dataset>"
+  hf_dataset_repo: "AdrianM0/bicerano_polymers"
+  hf_filename: "HT_MD_polymer_properties.csv"
+  hf_revision: "10338f3f6e933a5cd1105c4a8571a873aecb4f12"  # pinned for reproducibility
+  raw_url: null                      # used only if raw_source == url
+  raw_path: null                     # used only if raw_source == local
+  column_map:                        # raw column name -> canonical name
+    "SMILES (Atoms Ce and Th are placeholders for head and tail information, respectively)": "smiles"
+    "Experiment Tg (K)": "Tg"                          # K
+    "Calculated density at 300K (g/cc)": "density"     # g/cm^3 (MD, 300 K)
+  attachment_tokens: ["[Ce]", "[Th]"]  # source head/tail placeholders -> normalized to "*"
   smiles_column: "smiles"
-  property_columns: ["Tg", "Mw"]     # conditioning targets; d_c = len(...)
+  property_columns: ["Tg", "density"]  # conditioning targets; d_c = len(...)
   fingerprint:
     type: "morgan"
     radius: 2
@@ -281,7 +291,7 @@ model:
       epochs: 100
       lr: 1.0e-3
       weight_decay: 1.0e-5
-      batch_size: 256
+      batch_size: 64                     # 256 default; reduced for ~250 training rows (DATA.md §3.7)
 ```
 
 ### `configs/train.yaml`
@@ -289,7 +299,7 @@ model:
 ```yaml
 train:
   epochs: 50
-  batch_size: 256
+  batch_size: 64                     # 256 default; reduced for ~250 training rows (DATA.md §3.7)
   n_critic: 5
   lambda_gp: 10.0
   amp: true

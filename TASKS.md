@@ -40,7 +40,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 
 ## Phase 1 — Data
 
-- [ ] **T1.1 — Select dataset & complete decision record**
+- [x] **T1.1 — Select dataset & complete decision record**
   Files: `docs/DATA.md §3.7`.
   Depends on: T0.1
   Acceptance: source, license, property units, SMILES type, attachment-point policy, and scaler choice recorded. If no public dataset is chosen, a labeled synthetic placeholder is specified instead.
