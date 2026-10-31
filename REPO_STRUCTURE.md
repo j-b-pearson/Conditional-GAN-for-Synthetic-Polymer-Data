@@ -302,7 +302,7 @@ model:
 
 ```yaml
 train:
-  epochs: 300                        # W plateaus ~epoch 100-200 on 3 batches/epoch (ARCHITECTURE §2.4)
+  epochs: 1000                       # conditioning still improving after W plateaus (ARCHITECTURE §2.4)
   batch_size: 64                     # 256 default; reduced for ~250 training rows (DATA.md §3.7)
   n_critic: 5
   lambda_gp: 10.0
@@ -319,7 +319,7 @@ train:
     wandb_mode: "online"               # online | offline | disabled (no network)
     log_every_steps: 50
     sample_every_epochs: 5
-    eval_every_epochs: 10
+    eval_every_epochs: 50              # val selection eval (~8 s each, EVALUATION Tier 4)
   checkpoint:
     dir: "artifacts/checkpoints"
     save_every_epochs: 10
@@ -361,7 +361,9 @@ eval:
   downstream:                        # Tier 4 north star; scored on the real test split only
     target: "Tg"                     # must be one of data.property_columns
     n_seeds: 5                       # repeats; lift reported as mean +/- std
-    synthetic_ratio: 1.0             # synthetic rows per real train row
+    synthetic_ratio: 2.0             # synthetic rows per real train row (val sweep, TASKS.md)
+    condition_sampling: "target_balanced"  # train_rows | target_balanced (equal mass per target bin)
+    balance_bins: 10                 # equal-width target bins for target_balanced
     binarize_synthetic: false        # regressor sees continuous generator output (CLAUDE.md §9)
     regressor:
       name: "random_forest"          # random_forest | hist_gb | ridge

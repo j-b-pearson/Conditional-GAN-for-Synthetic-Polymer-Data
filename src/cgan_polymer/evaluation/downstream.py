@@ -4,8 +4,11 @@ Implements EVALUATION.md Tier 4. For each seed:
 
 1. **Baseline:** fit a regressor (fingerprint -> target property) on the real train split.
 2. **Augmented:** fit the same regressor, same seed, on real train + synthetic rows. Synthetic
-   rows are generated for real train condition rows resampled with replacement (so the joint
-   property distribution is preserved), and are labelled with the *requested* target value.
+   rows are generated for real train condition rows resampled with replacement (whole rows, so
+   only property combinations that really occur are requested), and are labelled with the
+   *requested* target value. Rows are drawn either as-is (``train_rows``) or balanced across
+   equal-width bins of the target (``target_balanced``), which requests more samples in sparse
+   target ranges. See :func:`condition_row_weights`.
 3. **TSTR:** fit it on the synthetic rows only (train on synthetic, test on real), a stringent
    sanity check.
 
@@ -35,6 +38,33 @@ from cgan_polymer.models.generator import Generator
 
 SELECTION_METRIC = "downstream_rmse_lift"
 REGRESSORS = ("random_forest", "hist_gb", "ridge")
+CONDITION_SAMPLING = ("train_rows", "target_balanced")
+
+
+def condition_row_weights(target: np.ndarray, mode: str, n_bins: int) -> np.ndarray | None:
+    """Sampling probabilities over real train rows for the synthetic conditions.
+
+    Args:
+        target: Real target values of the train rows, shape ``[N]``.
+        mode: ``"train_rows"`` (uniform over rows: the empirical distribution) or
+            ``"target_balanced"`` (each of ``n_bins`` equal-width target bins gets equal total
+            probability, shared among its rows).
+        n_bins: Number of equal-width bins for ``"target_balanced"``.
+
+    Returns:
+        Probabilities, shape ``[N]``, or ``None`` for uniform sampling.
+
+    Raises:
+        ValueError: Unknown ``mode``.
+    """
+    if mode == "train_rows":
+        return None
+    if mode == "target_balanced":
+        edges = np.linspace(target.min(), target.max(), n_bins + 1)
+        bins = np.clip(np.digitize(target, edges[1:-1]), 0, n_bins - 1)
+        weights = 1.0 / np.bincount(bins, minlength=n_bins)[bins]
+        return weights / weights.sum()
+    raise ValueError(f"Unknown condition_sampling '{mode}' (expected {CONDITION_SAMPLING}).")
 
 
 def make_regressor(name: str, params: dict[str, Any], seed: int) -> Any:
@@ -82,6 +112,8 @@ def downstream_lift(
     z_dim: int,
     n_seeds: int,
     synthetic_ratio: float,
+    condition_sampling: str,
+    balance_bins: int,
     binarize_synthetic: bool,
     threshold: float,
     regressor_name: str,
@@ -104,6 +136,9 @@ def downstream_lift(
         z_dim: Latent dimension.
         n_seeds: Number of repeats; each reseeds the synthetic set and the regressor.
         synthetic_ratio: Synthetic rows per real train row.
+        condition_sampling: How train condition rows are drawn; see
+            :func:`condition_row_weights`.
+        balance_bins: Target bins for ``"target_balanced"`` sampling.
         binarize_synthetic: Binarize synthetic fingerprints before fitting (default config:
             no; CLAUDE.md §9).
         threshold: Binarization threshold, used only if ``binarize_synthetic``.
@@ -132,6 +167,7 @@ def downstream_lift(
     y_tr = scaler.inverse_transform(y_tr_scaled)[:, target_index]
     y_te = scaler.inverse_transform(to_numpy(y_test))[:, target_index]
     n_synthetic = max(1, round(synthetic_ratio * len(x_tr)))
+    row_weights = condition_row_weights(y_tr, condition_sampling, balance_bins)
 
     runs: dict[str, list[float]] = {
         key: []
@@ -149,7 +185,9 @@ def downstream_lift(
         runs.update({"tstr_rmse": [], "tstr_mae": []})
     for s in range(n_seeds):
         run_seed = seed + s
-        rows = np.random.default_rng(run_seed).integers(0, len(y_tr_scaled), n_synthetic)
+        rows = np.random.default_rng(run_seed).choice(
+            len(y_tr_scaled), n_synthetic, replace=True, p=row_weights
+        )
         cond = y_tr_scaled[rows]
         fake = generate(generator, cond, z_dim=z_dim, seed=run_seed, device=device).numpy()
         x_syn = binarize(fake, threshold).astype(np.float32) if binarize_synthetic else fake
@@ -223,6 +261,8 @@ def downstream_from_config(
         z_dim=cfg.model.z_dim,
         n_seeds=ds.n_seeds,
         synthetic_ratio=ds.synthetic_ratio,
+        condition_sampling=ds.condition_sampling,
+        balance_bins=ds.balance_bins,
         binarize_synthetic=ds.binarize_synthetic,
         threshold=cfg.eval.binarize_threshold,
         regressor_name=ds.regressor.name,

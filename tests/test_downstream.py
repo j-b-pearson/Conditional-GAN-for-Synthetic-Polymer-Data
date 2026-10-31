@@ -15,6 +15,7 @@ from cgan_polymer.data.preprocess import SCALER_FILENAME, build_processed, load_
 from cgan_polymer.evaluation import downstream
 from cgan_polymer.evaluation.downstream import (
     SELECTION_METRIC,
+    condition_row_weights,
     downstream_from_config,
     downstream_lift,
     make_regressor,
@@ -69,6 +70,8 @@ def _lift(generator: nn.Module, **overrides) -> dict[str, float]:
         z_dim=Z_DIM,
         n_seeds=3,
         synthetic_ratio=10.0,
+        condition_sampling="train_rows",
+        balance_bins=4,
         binarize_synthetic=False,
         threshold=0.5,
         regressor_name="ridge",
@@ -122,7 +125,8 @@ def test_every_model_is_scored_on_the_untouched_real_test_split(monkeypatch) -> 
 
     downstream_lift(
         TargetEncodingGenerator(), x_train, y_train, x_test, y_test, scaler,
-        target_index=0, z_dim=Z_DIM, n_seeds=2, synthetic_ratio=2.0, binarize_synthetic=False,
+        target_index=0, z_dim=Z_DIM, n_seeds=2, synthetic_ratio=2.0,
+        condition_sampling="target_balanced", balance_bins=4, binarize_synthetic=False,
         threshold=0.5, regressor_name="ridge", regressor_params={}, seed=0,
     )  # fmt: skip
 
@@ -192,7 +196,8 @@ def test_downstream_from_config_end_to_end(make_config) -> None:
     assert cfg.eval.downstream.regressor.name == "random_forest"
     assert np.isfinite(metrics[SELECTION_METRIC])
     assert metrics["downstream/n_test"] == len(test)
-    assert metrics["downstream/n_synthetic"] == len(train)  # synthetic_ratio 1.0
+    expected = round(cfg.eval.downstream.synthetic_ratio * len(train))
+    assert metrics["downstream/n_synthetic"] == expected
 
 
 def test_unknown_target_raises(make_config) -> None:
@@ -200,3 +205,26 @@ def test_unknown_target_raises(make_config) -> None:
 
     with pytest.raises(ValueError, match="target"):
         downstream_from_config(None, None, None, None, None, None, cfg)
+
+
+def test_target_balanced_weights_give_each_target_bin_equal_mass() -> None:
+    """Sparse target ranges get as much sampling mass as dense ones; rows share their bin's."""
+    target = np.array([0.0, 0.1, 0.2, 0.3, 0.4, 0.45, 0.5, 10.0])  # dense low bin, one high row
+
+    weights = condition_row_weights(target, "target_balanced", n_bins=2)
+
+    assert weights.sum() == pytest.approx(1.0)
+    assert weights[-1] == pytest.approx(0.5)  # the lone high row carries half the mass
+    np.testing.assert_allclose(weights[:-1], 0.5 / 7)
+
+
+def test_train_rows_sampling_is_uniform_and_unknown_mode_raises() -> None:
+    assert condition_row_weights(np.arange(5.0), "train_rows", n_bins=3) is None
+    with pytest.raises(ValueError, match="condition_sampling"):
+        condition_row_weights(np.arange(5.0), "smote", n_bins=3)
+
+
+def test_target_balanced_sampling_runs_end_to_end() -> None:
+    metrics = _lift(TargetEncodingGenerator(), condition_sampling="target_balanced")
+
+    assert metrics[SELECTION_METRIC] > 0
