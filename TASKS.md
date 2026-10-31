@@ -217,7 +217,7 @@ Keep this file authoritative: tick boxes as tasks land, and if a task is partial
 the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
 agent should be able to resume from this file alone.
 
-### Session status (updated as of Phase 4 complete: T4.1–T4.6)
+### Session status (updated 2026-10-30: Phase 4 complete, Tier 4 tuned on val)
 
 **Done:** Phase 0 (T0.1–T0.5), Phase 1 (T1.1–T1.6), Phase 2 (T2.1–T2.4), Phase 3
 (T3.1–T3.4), and Phase 4 (T4.1–T4.6). `make data` builds the processed Bicerano /
@@ -227,7 +227,7 @@ writing checkpoints. `make eval` runs all five tiers on a checkpoint and writes 
 W&B and `artifacts/eval/`. Evaluation settings live in `configs/eval.yaml` (composed by
 `default.yaml`; the loader treats it as optional, but the Trainer reads
 `eval.binarize_threshold`, and `train.py` reads `eval.selection`).
-`ruff check` + `black --check` + `pytest -q` are green locally (178 tests; the CUDA AMP test is
+`ruff check` + `black --check` + `pytest -q` are green locally (181 tests; the CUDA AMP test is
 skipped on CPU-only CI).
 
 **Audit follow-ups (landed on the ticked cards):** T0.1 added `.pre-commit-config.yaml`
@@ -296,8 +296,43 @@ sets, so Fréchet-FP is comparable); the Tier-3 condition pool is the train cond
 `evaluate.py` refuses a checkpoint whose training data manifest hash differs from the
 current one, and writes the local report before logging to W&B.
 
-**Next:** improving Tier 4 is the real open problem. Levers to try, judged on val only:
-`synthetic_ratio` sweep, sampling synthetic conditions from sparse Tg regions, and generator
-quality (Tier 3 Tg error 50 K vs a 21 K oracle floor). Also fill in the `EVALUATION.md §6.2`
-thresholds. Phase 5: T5.1 (HF registry) is unblocked. T5.1 (HF registry) is unblocked by T3.3. The dataset license
-was confirmed by the maintainer on 2026-10-28 (`DATA.md §3.7`).
+**Tier 4 improvement (2026-10-30), chosen on val only:**
+- *Protocol, fixed before running:* test untouched until one final check; synthetic
+  conditions drawn from train rows only; every candidate scored on val with 3 independently
+  trained generators × 10 paired seeds (random forest, 100 trees); adopt a change only if its
+  mean val lift is positive with a 95% interval excluding 0. Scripts were throwaway (not
+  committed); the procedure is reproducible from this description.
+- *300-epoch generators:* no reliable lift. Train-row sampling was ≈ 0 at every ratio
+  (0.25–4). Target-balanced sampling at ratio 0.25 / 0.5 gave +1.3 / +2.0 K, but one of the
+  three generators was flat and 10 configs were tried, so this is weak evidence.
+- *1000-epoch generators:* Tier-3 Tg error 47 → 28 K (oracle floor 21 K), density 0.143 →
+  0.111. Val lift rose steadily with the ratio for both samplers: target-balanced +1.7 / +4.5
+  / +6.9 / **+9.4 [8.1, 10.7]** / +8.7 K at ratio 0.25 / 0.5 / 1 / 2 / 4 (97–100% of seeds
+  positive at ratio ≥ 1, all three generators agree); train rows reach +9.1 K at ratio 4.
+- *Control:* appending duplicated **real** train rows (same samplers and ratios) instead of
+  synthetic ones *hurts*, by −1.4 to −7.0 K. So the gain comes from the generated samples,
+  not from reweighting the training set.
+- *Adopted:* `train.epochs` 1000, `eval.downstream.condition_sampling: target_balanced`,
+  `synthetic_ratio: 2.0` (highest mean; ratio 4 is tied and costs twice as much), and
+  `train.log.eval_every_epochs` 50 to bound selection cost. Committed (8fed1f5) before the
+  test check.
+- *Final test check (`make train` → `make eval`, best.pt = epoch 900 chosen on val at
+  +17.1 K):* **test RMSE lift +1.6 ± 1.2 K (+4.2%)**, 38.1 → 36.5 K; MAE lift +1.5 ± 0.7 K; 4
+  of 5 seeds positive. All four summary checks pass. TSTR got worse (103 K vs 85 K before),
+  as expected when the synthetic set is deliberately Tg-balanced rather than test-like.
+  Tier 2: no collapse, 0.8% exact copies, MMD² 0.011, Fréchet-FP 1.46. Tier 3: Tg 28.3 K vs
+  132 K shuffled; density 0.130 vs 0.201.
+- *Reading it honestly:* the test lift is real in sign but small. It comes from one generator
+  training run, and its ± covers only regressor/synthetic-draw seeds, not generator seeds.
+  It is far below the val estimates: +9.4 K averaged over generators at a fixed epoch, and
+  +17.1 K at the selected checkpoint, which is the maximum of 20 noisy readings and so
+  optimistic by construction. A 32-row val split cannot pin the effect size down. Expect
+  roughly a few percent RMSE improvement, not 20%.
+- *Earlier test looks:* the T4.4 and T4.6 runs scored the old settings on test (−1.3 and
+  −0.5 K) before this tuning. No tuning decision used them.
+
+**Next:** (1) firm up the effect size: rerun `make train` + `make eval` with 2–3 more
+`train.seed` values and report test lift over generator seeds too (decide this protocol
+before looking). (2) Fill in the `EVALUATION.md §6.2` thresholds from a stated rationale, not
+from these numbers. (3) Phase 5: T5.1 (HF registry) is unblocked. The dataset license was
+confirmed by the maintainer on 2026-10-28 (`DATA.md §3.7`).

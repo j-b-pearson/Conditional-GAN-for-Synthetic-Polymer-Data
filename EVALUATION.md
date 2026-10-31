@@ -126,9 +126,12 @@ The whole point of the project: does synthetic data make a downstream property m
 - *Regressor:* random forest (300 trees) by default, chosen up front as the standard
   fingerprint-QSAR baseline, not by comparing test scores (which would tune on the sacred
   split). `hist_gb` and `ridge` are available for comparison.
-- *Synthetic rows:* generated for real train condition rows resampled with replacement
-  (`synthetic_ratio` per real row, default 1.0), so the joint property distribution is kept,
-  and labelled with the **requested** $T_g$. Fed to the regressor continuous (CLAUDE.md §9).
+- *Synthetic rows:* generated for real train condition rows resampled with replacement (whole
+  rows, so only property combinations that really occur are requested), `synthetic_ratio`
+  per real row (default 2.0), and labelled with the **requested** $T_g$. Rows are drawn
+  `target_balanced` by default: each of 10 equal-width $T_g$ bins gets equal sampling mass,
+  so sparse $T_g$ ranges get more synthetic samples. Fed to the regressor continuous
+  (CLAUDE.md §9). Ratio and sampling were chosen on the val split (2026-10-30, TASKS.md).
 - *Seeds:* each seed redraws the synthetic set and reseeds the regressor. Baseline and
   augmented models share the seed, so lift is paired per seed. Reported as mean ± sample std.
 - *Selection metric:* mean RMSE lift in K (higher is better). For checkpoint selection during
