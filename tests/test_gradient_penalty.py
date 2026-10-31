@@ -7,7 +7,7 @@ w.r.t. the interpolates, and is ~0 for a critic that is exactly 1-Lipschitz.
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from cgan_polymer.models.discriminator import Critic
 from cgan_polymer.training.losses import gradient_penalty
@@ -38,7 +38,7 @@ class UnitNormLinearCritic(nn.Module):
         # the penalty won't try to build a graph toward it.
         self.register_buffer("w", w)
 
-    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:  # noqa: ARG002
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
         return x @ self.w  # [B, fp_dim] @ [fp_dim, 1] -> [B, 1]
 
 
@@ -51,7 +51,7 @@ class HalfSquaredNormCritic(nn.Module):
     Shapes: ``x -> [B, fp_dim]``, ``cond -> [B, cond_dim]`` (ignored); returns ``[B, 1]``.
     """
 
-    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:  # noqa: ARG002
+    def forward(self, x: torch.Tensor, cond: torch.Tensor) -> torch.Tensor:
         return 0.5 * (x**2).sum(dim=1, keepdim=True)
 
 
