@@ -32,13 +32,13 @@ class FakeTrainer:
 
 
 def _callback(tmp_path: Path, **overrides) -> CheckpointCallback:
-    kwargs = dict(
-        directory=tmp_path / "ckpt",
-        save_every_epochs=2,
-        keep_last=2,
-        monitor="score",
-        mode="max",
-    )
+    kwargs = {
+        "directory": tmp_path / "ckpt",
+        "save_every_epochs": 2,
+        "keep_last": 2,
+        "monitor": "score",
+        "mode": "max",
+    }
     kwargs.update(overrides)
     return CheckpointCallback(**kwargs)
 

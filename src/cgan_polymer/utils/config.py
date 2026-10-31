@@ -105,7 +105,7 @@ def merge_config(base: Config | dict[str, Any], override: Config | dict[str, Any
     Used to derive a variant of a config section (e.g. faster in-training evaluation settings
     layered over ``eval.downstream``) without mutating the read-only original.
     """
-    as_dict = lambda c: c.to_dict() if isinstance(c, Config) else dict(c)  # noqa: E731
+    as_dict = lambda c: c.to_dict() if isinstance(c, Config) else dict(c)
     return Config(_deep_merge(as_dict(base), as_dict(override)))
 
 

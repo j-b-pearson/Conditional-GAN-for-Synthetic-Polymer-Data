@@ -7,7 +7,7 @@ from pathlib import Path
 import pandas as pd
 import pytest
 
-import cgan_polymer.data.download as download
+from cgan_polymer.data import download
 from cgan_polymer.data.download import load_raw, normalize_attachment_tokens
 from conftest import fixture_smiles
 

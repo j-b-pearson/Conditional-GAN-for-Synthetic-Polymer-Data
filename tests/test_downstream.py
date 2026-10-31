@@ -7,8 +7,8 @@ import copy
 import numpy as np
 import pytest
 import torch
-import torch.nn as nn
 from sklearn.preprocessing import MinMaxScaler
+from torch import nn
 
 from cgan_polymer.data.dataset import PolymerFPDataset
 from cgan_polymer.data.preprocess import SCALER_FILENAME, build_processed, load_scaler
@@ -55,7 +55,7 @@ def _problem(n_train: int = 8, n_test: int = 60, label_noise: float = 60.0):
     x_train, x_test = rows(n_train), rows(n_test)
     tg_train = TG_LOW + (TG_HIGH - TG_LOW) * x_train[:, 0] + rng.normal(0, label_noise, n_train)
     tg_test = TG_LOW + (TG_HIGH - TG_LOW) * x_test[:, 0]
-    density = lambda n: rng.uniform(0.9, 1.5, n)  # noqa: E731
+    density = lambda n: rng.uniform(0.9, 1.5, n)
     # Fit the scaler on the exact Tg range so (c + 1) / 2 maps back onto x0.
     scaler = MinMaxScaler(feature_range=(-1, 1)).fit([[TG_LOW, 0.9], [TG_HIGH, 1.5]])
     y_train = scaler.transform(np.stack([np.clip(tg_train, TG_LOW, TG_HIGH), density(n_train)], 1))
@@ -65,19 +65,19 @@ def _problem(n_train: int = 8, n_test: int = 60, label_noise: float = 60.0):
 
 def _lift(generator: nn.Module, **overrides) -> dict[str, float]:
     x_train, y_train, x_test, y_test, scaler = _problem()
-    kwargs = dict(
-        target_index=0,
-        z_dim=Z_DIM,
-        n_seeds=3,
-        synthetic_ratio=10.0,
-        condition_sampling="train_rows",
-        balance_bins=4,
-        binarize_synthetic=False,
-        threshold=0.5,
-        regressor_name="ridge",
-        regressor_params={"alpha": 1e-3},
-        seed=0,
-    )
+    kwargs = {
+        "target_index": 0,
+        "z_dim": Z_DIM,
+        "n_seeds": 3,
+        "synthetic_ratio": 10.0,
+        "condition_sampling": "train_rows",
+        "balance_bins": 4,
+        "binarize_synthetic": False,
+        "threshold": 0.5,
+        "regressor_name": "ridge",
+        "regressor_params": {"alpha": 1e-3},
+        "seed": 0,
+    }
     kwargs.update(overrides)
     return downstream_lift(generator, x_train, y_train, x_test, y_test, scaler, **kwargs)
 

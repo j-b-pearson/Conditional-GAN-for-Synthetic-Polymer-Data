@@ -7,8 +7,8 @@ import copy
 import numpy as np
 import pytest
 import torch
-import torch.nn as nn
 from sklearn.preprocessing import MinMaxScaler
+from torch import nn
 
 from cgan_polymer.data.dataset import PolymerFPDataset
 from cgan_polymer.data.preprocess import SCALER_FILENAME, build_processed, load_scaler
@@ -68,14 +68,14 @@ def _scaler_and_pool(n: int = 200, seed: int = 0) -> tuple[MinMaxScaler, np.ndar
 def _fidelity(generator: nn.Module, **overrides):
     scaler, pool = _scaler_and_pool()
     oracles = {"Tg": DecodingOracle(0), "density": DecodingOracle(1)}
-    kwargs = dict(
-        z_dim=Z_DIM,
-        n_bins=5,
-        samples_per_bin=40,
-        binarize_inputs=False,
-        threshold=0.5,
-        seed=0,
-    )
+    kwargs = {
+        "z_dim": Z_DIM,
+        "n_bins": 5,
+        "samples_per_bin": 40,
+        "binarize_inputs": False,
+        "threshold": 0.5,
+        "seed": 0,
+    }
     kwargs.update(overrides)
     return conditioning_fidelity(generator, oracles, pool, scaler, **kwargs)
 

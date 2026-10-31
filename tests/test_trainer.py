@@ -112,7 +112,7 @@ def test_non_finite_loss_aborts(tiny_cfg) -> None:
 def test_generator_step_restores_critic_grad_flags(tiny_cfg) -> None:
     """Critic weights are frozen only during the generator update."""
     trainer = _trainer(tiny_cfg)
-    real, cond = next(iter(trainer.train_loader))
+    _real, cond = next(iter(trainer.train_loader))
 
     trainer._generator_step(cond)
 
