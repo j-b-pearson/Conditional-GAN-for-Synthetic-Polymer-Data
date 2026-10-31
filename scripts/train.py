@@ -7,62 +7,27 @@ Usage::
 
 Requires ``make data`` first. Seeds everything, logs the resolved config (secrets scrubbed)
 plus provenance (dataset manifest hash, git commit, package version) to W&B, and writes
-checkpoints under ``train.checkpoint.dir``. Credentials come from the environment only
+checkpoints under ``train.checkpoint.dir``. Every ``train.log.eval_every_epochs`` epochs it
+computes the selection metric ``val/downstream_rmse_lift`` on the val split and promotes
+``best.pt`` on it (MLOPS.md §5.4). Credentials come from the environment only
 (``WANDB_API_KEY``; ``WANDB_ENTITY`` when ``train.log.wandb_entity`` is null).
 """
 
 from __future__ import annotations
 
 import argparse
-import json
-import subprocess
 import sys
-from pathlib import Path
 from typing import Any
 
-import cgan_polymer
-from cgan_polymer.data.preprocess import MANIFEST_FILENAME
+from cgan_polymer.evaluation.suite import EvalData, make_selection_eval_fn
 from cgan_polymer.training.callbacks import CheckpointCallback
 from cgan_polymer.training.trainer import Trainer
 from cgan_polymer.utils.config import load_config
 from cgan_polymer.utils.logging import get_logger, init_wandb
+from cgan_polymer.utils.provenance import provenance
 from cgan_polymer.utils.seed import seed_everything
 
 WANDB_MODES = ("online", "offline", "disabled")
-
-
-def _git_commit() -> str | None:
-    """Current git commit of the checkout this script lives in, or None outside git."""
-    try:
-        result = subprocess.run(
-            ["git", "rev-parse", "HEAD"],
-            cwd=Path(__file__).resolve().parent,
-            capture_output=True,
-            text=True,
-            check=True,
-        )
-    except (OSError, subprocess.CalledProcessError):
-        return None
-    return result.stdout.strip()
-
-
-def provenance(cfg: Any) -> dict[str, Any]:
-    """Dataset manifest hashes, git commit, and package version for this run.
-
-    Raises:
-        FileNotFoundError: The processed dataset (and its manifest) has not been built.
-    """
-    manifest_path = Path(cfg.data.processed_dir) / MANIFEST_FILENAME
-    if not manifest_path.is_file():
-        raise FileNotFoundError(f"{manifest_path} not found; run `make data` first.")
-    manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
-    return {
-        "data_manifest_sha256": manifest["processed_sha256"],
-        "raw_data_sha256": manifest["raw_sha256"],
-        "data_source": manifest["source"],
-        "git_commit": _git_commit(),
-        "package_version": cgan_polymer.__version__,
-    }
 
 
 def main(argv: list[str] | None = None, wandb_module: Any = None) -> int:
@@ -80,6 +45,7 @@ def main(argv: list[str] | None = None, wandb_module: Any = None) -> int:
     logger = get_logger("cgan_polymer")
 
     extra = provenance(cfg)
+    eval_fn = make_selection_eval_fn(cfg, EvalData.from_config(cfg))  # fails before W&B starts
     log_cfg = cfg.train.log
     run = init_wandb(
         {**cfg.to_dict(), "provenance": extra},
@@ -94,7 +60,7 @@ def main(argv: list[str] | None = None, wandb_module: Any = None) -> int:
         logger.info("W&B run: %s", url)
 
     checkpoint = CheckpointCallback.from_config(cfg, extra=extra)
-    trainer = Trainer(cfg, device=args.device, run=run, callbacks=[checkpoint])
+    trainer = Trainer(cfg, device=args.device, run=run, callbacks=[checkpoint], eval_fn=eval_fn)
     exit_code = 1
     try:
         trainer.fit()

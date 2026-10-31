@@ -65,12 +65,20 @@ TINY_TRAINING: dict[str, Any] = {
         "fingerprint_dim": 64,
         "generator": {"hidden_dims": [16, 32]},
         "discriminator": {"hidden_dims": [32, 16]},
+        "oracle": {"hidden_dims": [16], "fit": {"epochs": 5, "batch_size": 16}},
     },
     "train": {
         "epochs": 2,
         "batch_size": 8,
         "n_critic": 2,
         "log": {"log_every_steps": 1, "sample_every_epochs": 1, "eval_every_epochs": 1},
+    },
+    "eval": {
+        "distribution": {"frechet_pca_dim": 8},
+        "conditioning": {"n_bins": 4, "samples_per_bin": 8},
+        "visualize": {"method": "tsne", "tsne": {"perplexity": 5}},  # UMAP is slow to import
+        "downstream": {"n_seeds": 2, "regressor": {"params": {"n_estimators": 5, "n_jobs": 1}}},
+        "selection": {"downstream": {"n_seeds": 1, "regressor": {"params": {"n_estimators": 3}}}},
     },
 }
 

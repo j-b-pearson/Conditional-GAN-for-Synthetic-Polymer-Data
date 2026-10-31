@@ -13,6 +13,7 @@ import warnings
 from typing import Any
 
 import numpy as np
+from matplotlib.backends.backend_agg import FigureCanvasAgg
 from matplotlib.figure import Figure
 
 from cgan_polymer.evaluation.validity import ArrayLike, binarize, tanimoto_matrix, to_numpy
@@ -146,8 +147,18 @@ def overlay_from_config(
     )
 
 
+def figure_to_rgb(fig: Figure) -> np.ndarray:
+    """Render a figure to an RGB image array, shape ``[H, W, 3]`` (uint8), without pyplot."""
+    canvas = FigureCanvasAgg(fig)
+    canvas.draw()
+    return np.asarray(canvas.buffer_rgba())[..., :3].copy()
+
+
 def log_figure(run: Any, key: str, fig: Figure, wandb_module: Any = None) -> None:
     """Log a figure to a W&B run as an image under ``key``.
+
+    The figure is rendered to pixels first: ``wandb.Image(fig)`` would go through
+    ``matplotlib.pyplot``, which our pyplot-free figures do not load.
 
     Args:
         run: An initialized W&B run (anything with ``log(dict)``).
@@ -157,4 +168,4 @@ def log_figure(run: Any, key: str, fig: Figure, wandb_module: Any = None) -> Non
     """
     if wandb_module is None:
         import wandb as wandb_module
-    run.log({key: wandb_module.Image(fig)})
+    run.log({key: wandb_module.Image(figure_to_rgb(fig))})

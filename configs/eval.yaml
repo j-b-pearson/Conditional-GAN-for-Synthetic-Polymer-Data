@@ -31,3 +31,11 @@ eval:
       params:                        # passed to the scikit-learn estimator
         n_estimators: 300
         n_jobs: -1
+  selection:                         # in-training checkpoint selection, on the val split (MLOPS §5.4)
+    include_tstr: false              # skip the synthetic-only fit to save time
+    downstream:                      # merged over eval.downstream to keep each eval fast
+      n_seeds: 2
+      regressor:
+        params:
+          n_estimators: 100
+  report_dir: "artifacts/eval"       # make eval writes report.json + figures here (git-ignored)

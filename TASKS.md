@@ -147,7 +147,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T2.1
   Acceptance: UMAP/t-SNE overlay of real vs synthetic (colored by source, and optionally by property) logged to W&B.
 
-- [ ] **T4.6 — `evaluate.py` entrypoint & report**
+- [x] **T4.6 — `evaluate.py` entrypoint & report**
   Files: `scripts/evaluate.py`.
   Depends on: T4.1–T4.5
   Acceptance: `make eval` runs all five tiers against a checkpoint and emits a consolidated report to W&B; the Tier-4 selection metric feeds `callbacks.py` promotion.
@@ -217,14 +217,17 @@ Keep this file authoritative: tick boxes as tasks land, and if a task is partial
 the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
 agent should be able to resume from this file alone.
 
-### Session status (updated as of Phase 4: T4.1–T4.5)
+### Session status (updated as of Phase 4 complete: T4.1–T4.6)
 
 **Done:** Phase 0 (T0.1–T0.5), Phase 1 (T1.1–T1.6), Phase 2 (T2.1–T2.4), Phase 3
-(T3.1–T3.4), and Phase 4 T4.1–T4.5. `make data` builds the processed Bicerano /
+(T3.1–T3.4), and Phase 4 (T4.1–T4.6). `make data` builds the processed Bicerano /
 HT-MD dataset (315 raw → 313 clean → 249 / 32 / 32; see `DATA.md §3.7`), and `make train`
-trains end to end, streaming Tier-1 metrics to W&B and writing checkpoints. Evaluation
-settings live in `configs/eval.yaml` (composed by `default.yaml`; optional for training).
-`ruff check` + `black --check` + `pytest -q` are green locally (168 tests; the CUDA AMP test is
+trains end to end, streaming Tier-1 metrics to W&B, selecting `best.pt` on the val split, and
+writing checkpoints. `make eval` runs all five tiers on a checkpoint and writes the report to
+W&B and `artifacts/eval/`. Evaluation settings live in `configs/eval.yaml` (composed by
+`default.yaml`; the loader treats it as optional, but the Trainer reads
+`eval.binarize_threshold`, and `train.py` reads `eval.selection`).
+`ruff check` + `black --check` + `pytest -q` are green locally (178 tests; the CUDA AMP test is
 skipped on CPU-only CI).
 
 **Audit follow-ups (landed on the ticked cards):** T0.1 added `.pre-commit-config.yaml`
@@ -241,18 +244,13 @@ batches per epoch, the old default `train.epochs: 50` stopped before that platea
 default is now 300 (ARCHITECTURE §2.4); confirm with Phase 4 metrics. Real fingerprints
 are very sparse (only 843 of 2048 bit positions ever active in train).
 
-**Selection metric:** `checkpoint.monitor` is `downstream_rmse_lift`, which T4.4 now
-computes (`evaluation/downstream.py`). It is not yet wired: until T4.6 passes it through the
-Trainer's `eval_fn` hook, `CheckpointCallback` warns once and writes no `best.pt` (periodic +
-final checkpoints are still written).
-
-**Open question (needs the human, spec conflict):** MLOPS §5.4 selects checkpoints by
-downstream lift, but DATA §3.5 makes the test split the sole judge of that lift. Picking the
-best checkpoint by its *test* lift tunes on the test set and biases the reported result
-upward. Options: (a) compute the selection lift on the val split (only 32 rows, so noisy) and
-keep test for the final report; (b) compute it by cross-validation on train; (c) keep the spec
-as written and state the bias. Recommendation: (a), with T4.4's code unchanged (pass val as
-the scoring split during training, test only in the final `make eval`). Decide before T4.6.
+**Selection metric (decided 2026-10-30 by the maintainer):** checkpoints are selected on
+`val/downstream_rmse_lift`: Tier 4 scored on the val split, with the faster
+`eval.selection` settings (2 seeds, 100 trees, no TSTR), every `eval_every_epochs`. The test
+split is scored once, by `make eval`, for the reported result. Choosing by test lift would
+tune on the test set (MLOPS §5.4, DATA §3.5). Cost: a 300-epoch run takes ~290 s with
+selection vs ~80 s without; raise `train.log.eval_every_epochs` to trade selection
+granularity for time.
 
 **Phase 4 first results (real data, one local 300-epoch run, eval seed 42; single run, not
 yet averaged over seeds):**
@@ -281,13 +279,25 @@ yet averaged over seeds):**
   stands. Likely levers, to try on val rather than test: the synthetic ratio sweep, targeting
   sparse Tg regions, and generator quality (Tier 3 Tg error is 50 K vs a 21 K oracle floor).
   One run takes ~100 s on CPU (random forest, 3 fits × 5 seeds), too slow for every
-  `eval_every_epochs` during training; T4.6 should use fewer seeds or trees there.
+  `eval_every_epochs` during training; T4.6 therefore uses fewer seeds and trees there.
 
-**Deferred / for T4.6:** `Trainer.sample_stats` still binarizes at a literal 0.5. Read it from
-`eval.binarize_threshold` when T4.6 wires evaluation into the trainer. T4.6 also has to
-choose the Tier-2 synthetic set (suggest: one sample per real train condition) and the Tier-3
-condition pool (train conditions were used above).
+**First `make eval` (T4.6, real data, 300 epochs, `best.pt` = epoch 280 chosen on val):**
+val lift at selection +6.3 K, but **test lift −0.5 ± 1.3 K** (RMSE 38.1 → 38.5 K; MAE lift
++0.2 K; 2 of 5 seeds positive; TSTR 81.7 K). The val peak was the best of 30 noisy readings
+on 32 rows and did not carry over to test. This is the optimism that selecting on val instead
+of test keeps out of the reported number. Tiers 2-3 matched the earlier run (no collapse;
+MMD² 0.009; Fréchet-FP 1.3; Tg MAE 50 K vs 128 K shuffled vs 21 K oracle floor; density 0.140
+vs 0.186 vs 0.120). Summary checks: Tier 2 pass, Tier 3 pass (both properties), **Tier 4
+fail**. `make eval` takes ~2 min on CPU.
 
-**Next:** decide the selection-split question above, then T4.6 (`evaluate.py`, which also
-wires the selection metric). T5.1 (HF registry) is unblocked by T3.3. The dataset license
+**T4.6 decisions:** the Tier-2 synthetic set is one sample per real train condition (equal-size
+sets, so Fréchet-FP is comparable); the Tier-3 condition pool is the train conditions;
+`Trainer.sample_stats` now reads `eval.binarize_threshold` (was a literal 0.5);
+`evaluate.py` refuses a checkpoint whose training data manifest hash differs from the
+current one, and writes the local report before logging to W&B.
+
+**Next:** improving Tier 4 is the real open problem. Levers to try, judged on val only:
+`synthetic_ratio` sweep, sampling synthetic conditions from sparse Tg regions, and generator
+quality (Tier 3 Tg error 50 K vs a 21 K oracle floor). Also fill in the `EVALUATION.md §6.2`
+thresholds. Phase 5: T5.1 (HF registry) is unblocked. T5.1 (HF registry) is unblocked by T3.3. The dataset license
 was confirmed by the maintainer on 2026-10-28 (`DATA.md §3.7`).

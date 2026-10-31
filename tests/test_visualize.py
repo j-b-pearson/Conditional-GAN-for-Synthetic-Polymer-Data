@@ -84,5 +84,6 @@ def test_log_figure_logs_a_wandb_image_under_key() -> None:
 
     log_figure(run, "eval/umap_overlay", fig, wandb_module=wandb)
 
-    wandb.Image.assert_called_once_with(fig)
+    image = wandb.Image.call_args.args[0]
+    assert image.dtype == np.uint8 and image.ndim == 3 and image.shape[2] == 3
     run.log.assert_called_once_with({"eval/umap_overlay": wandb.Image.return_value})

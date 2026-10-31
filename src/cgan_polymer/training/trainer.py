@@ -78,7 +78,7 @@ class Trainer:
     """Conditional WGAN-GP trainer.
 
     Args:
-        cfg: Resolved config (reads ``model`` and ``train``).
+        cfg: Resolved config (reads ``model``, ``train``, and ``eval.binarize_threshold``).
         loaders: ``(train, val, test)`` loaders yielding ``(fingerprint [B, fp_dim],
             condition [B, d_c])``. Built with ``make_loaders(cfg)`` when omitted.
         device: ``"auto"`` (default: CUDA if available), ``"cpu"``, ``"cuda"``, ...
@@ -119,6 +119,7 @@ class Trainer:
         self.log_every_steps: int = train_cfg.log.log_every_steps
         self.sample_every_epochs: int = train_cfg.log.sample_every_epochs
         self.eval_every_epochs: int = train_cfg.log.eval_every_epochs
+        self.binarize_threshold: float = cfg.eval.binarize_threshold
 
         self.generator = Generator.from_config(cfg).to(self.device)
         self.critic = Critic.from_config(cfg).to(self.device)
@@ -200,7 +201,8 @@ class Trainer:
     def sample_stats(self, loader: DataLoader | None = None) -> Metrics:
         """Per-epoch sample statistics on ``loader`` (default: val) conditions.
 
-        Generates one fingerprint per real row, binarizes at 0.5 (CLAUDE.md §9), and compares
+        Generates one fingerprint per real row, binarizes at ``eval.binarize_threshold``
+        (CLAUDE.md §9), and compares
         the mean number of set bits with the real fingerprints. Returns ``sample/*`` metrics.
         """
         loader = loader or self.val_loader
@@ -210,7 +212,7 @@ class Trainer:
         for real, cond in loader:
             real, cond = real.to(self.device), cond.to(self.device)
             fake = self.generator(self._noise(real.size(0)), cond)
-            fake_bits.append((fake > 0.5).float().sum(dim=1))
+            fake_bits.append((fake > self.binarize_threshold).float().sum(dim=1))
             real_bits.append(real.sum(dim=1))
         if was_training:
             self.generator.train()

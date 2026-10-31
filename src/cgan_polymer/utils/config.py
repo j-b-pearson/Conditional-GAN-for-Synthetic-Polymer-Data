@@ -99,6 +99,16 @@ def _deep_merge(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any
     return merged
 
 
+def merge_config(base: Config | dict[str, Any], override: Config | dict[str, Any]) -> Config:
+    """Return a new :class:`Config`: ``base`` with ``override`` deep-merged on top.
+
+    Used to derive a variant of a config section (e.g. faster in-training evaluation settings
+    layered over ``eval.downstream``) without mutating the read-only original.
+    """
+    as_dict = lambda c: c.to_dict() if isinstance(c, Config) else dict(c)  # noqa: E731
+    return Config(_deep_merge(as_dict(base), as_dict(override)))
+
+
 def _load_yaml(path: Path) -> dict[str, Any]:
     """Load a single YAML file, requiring a mapping at the top level."""
     with path.open("r", encoding="utf-8") as handle:

@@ -83,6 +83,22 @@ def _check_matches_config(
             )
 
 
+def load_splits(cfg: Any) -> dict[str, PolymerFPDataset]:
+    """Load the train/val/test datasets from ``data.processed_dir``, checked against the config.
+
+    Raises:
+        FileNotFoundError: Processed data or manifest missing.
+        ValueError: Processed data does not match the config.
+    """
+    processed_dir = Path(cfg.data.processed_dir)
+    datasets = {
+        split: PolymerFPDataset.from_processed(processed_dir, split)
+        for split in ("train", "val", "test")
+    }
+    _check_matches_config(processed_dir, datasets, cfg)
+    return datasets
+
+
 def make_loaders(cfg: Any) -> tuple[DataLoader, DataLoader, DataLoader]:
     """Build ``(train, val, test)`` loaders from ``data.processed_dir``.
 
@@ -94,12 +110,7 @@ def make_loaders(cfg: Any) -> tuple[DataLoader, DataLoader, DataLoader]:
         ValueError: Processed data does not match the config, or ``train.batch_size``
             exceeds the training set (``drop_last`` would yield no batches).
     """
-    processed_dir = Path(cfg.data.processed_dir)
-    datasets = {
-        split: PolymerFPDataset.from_processed(processed_dir, split)
-        for split in ("train", "val", "test")
-    }
-    _check_matches_config(processed_dir, datasets, cfg)
+    datasets = load_splits(cfg)
 
     batch_size = cfg.train.batch_size
     if batch_size > len(datasets["train"]):

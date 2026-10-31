@@ -57,7 +57,8 @@ cgan-polymer/
 │       │   ├── conditioning.py # oracle-based property alignment
 │       │   ├── distribution.py # MMD, Fréchet-in-fingerprint-space
 │       │   ├── downstream.py   # augmentation lift / TSTR
-│       │   └── visualize.py    # UMAP / t-SNE overlays
+│       │   ├── visualize.py    # UMAP / t-SNE overlays
+│       │   └── suite.py        # runs all tiers; val-split selection hook
 │       ├── registry/
 │       │   ├── __init__.py
 │       │   └── hf_hub.py       # push/pull datasets + checkpoints + model card
@@ -65,7 +66,8 @@ cgan-polymer/
 │           ├── __init__.py
 │           ├── config.py       # load/merge YAML -> typed config
 │           ├── seed.py         # seed python/numpy/torch/CUDA
-│           └── logging.py      # logging + W&B init (secret-scrubbed)
+│           ├── logging.py      # logging + W&B init (secret-scrubbed)
+│           └── provenance.py   # manifest hash + git commit + version for runs
 ├── scripts/
 │   ├── prepare_data.py         # -> data/processed/*
 │   ├── train.py                # train the WGAN-GP
@@ -108,6 +110,7 @@ cgan-polymer/
 | `training/trainer.py` | Full loop: `n_critic`, optimizers, AMP, logging, checkpoint. | `Trainer(cfg).fit()` |
 | `training/callbacks.py` | Checkpoint + promotion on selection metric. | `CheckpointCallback` |
 | `evaluation/*` | Tiers 2–5 metrics + plots. | pure functions returning metric dicts |
+| `evaluation/suite.py` | Run Tiers 2–5 (test split for Tier 4); val-split selection hook. | `evaluate_generator(...) -> SuiteResult`, `make_selection_eval_fn(cfg, data)` |
 | `registry/hf_hub.py` | Versioned push/pull to HF Hub; write model card. | `push_checkpoint(...)`, `pull_dataset(...)` |
 | `utils/config.py` | Merge YAML into a typed config object. | `load_config(path) -> Config` |
 | `utils/seed.py` | Global determinism. | `seed_everything(seed)` |
@@ -327,8 +330,9 @@ train:
 
 ### `configs/eval.yaml`
 
-Optional for training (the loader requires only `data`, `model`, `train`); read by
-`src/cgan_polymer/evaluation/*`.
+The loader requires only `data`, `model`, `train`, but the Trainer reads
+`eval.binarize_threshold` and `train.py` reads `eval.selection`; the evaluation code reads the
+rest.
 
 ```yaml
 eval:
@@ -364,6 +368,14 @@ eval:
       params:                        # passed to the scikit-learn estimator
         n_estimators: 300
         n_jobs: -1
+  selection:                         # in-training checkpoint selection, on the val split (MLOPS §5.4)
+    include_tstr: false              # skip the synthetic-only fit to save time
+    downstream:                      # merged over eval.downstream to keep each eval fast
+      n_seeds: 2
+      regressor:
+        params:
+          n_estimators: 100
+  report_dir: "artifacts/eval"       # make eval writes report.json + figures here (git-ignored)
 ```
 
 ### `configs/default.yaml`

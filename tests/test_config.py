@@ -153,3 +153,16 @@ def test_shipped_default_config_loads_and_validates() -> None:
     assert cfg.model.cond_dim == len(cfg.data.property_columns)
     assert cfg.data.fingerprint.n_bits == cfg.model.fingerprint_dim
     assert cfg.train.n_critic == 5
+
+
+def test_merge_config_deep_merges_without_mutating_the_base() -> None:
+    from cgan_polymer.utils.config import merge_config
+
+    base = Config({"n_seeds": 5, "regressor": {"name": "rf", "params": {"n_estimators": 300}}})
+
+    merged = merge_config(base, {"n_seeds": 2, "regressor": {"params": {"n_estimators": 100}}})
+
+    assert merged.n_seeds == 2
+    assert merged.regressor.name == "rf"  # untouched keys survive
+    assert merged.regressor.params.n_estimators == 100
+    assert base.regressor.params.n_estimators == 300

@@ -9,11 +9,13 @@ Implements EVALUATION.md Tier 4. For each seed:
 3. **TSTR:** fit it on the synthetic rows only (train on synthetic, test on real), a stringent
    sanity check.
 
-Every model is scored on the real **test** split only. That split is sacred: it is never
-augmented and nothing is tuned on it (DATA.md §3.5). Lift = baseline error - augmented
+Every model is scored on one real held-out split, never augmented: the **test** split for the
+reported result, or the val split for checkpoint selection. The test split is sacred: nothing
+is tuned or selected on it (DATA.md §3.5). Lift = baseline error - augmented
 error, paired per seed, reported as mean ± sample std over seeds. ``downstream_rmse_lift``
-(mean RMSE lift, in target units, higher is better) is the checkpoint selection metric
-(``train.checkpoint.monitor``, MLOPS.md §5.4).
+(mean RMSE lift, in target units, higher is better) is the selection metric. During training
+it is computed on the val split and logged as ``val/downstream_rmse_lift``
+(``train.checkpoint.monitor``); the test split is scored once for the report (MLOPS.md §5.4).
 
 Synthetic fingerprints are passed to the regressor continuous by default, per CLAUDE.md §9.
 """
@@ -85,6 +87,7 @@ def downstream_lift(
     regressor_name: str,
     regressor_params: dict[str, Any],
     seed: int,
+    include_tstr: bool = True,
     device: str = "cpu",
 ) -> dict[str, float]:
     """Run the augmentation-lift experiment over several seeds.
@@ -93,8 +96,9 @@ def downstream_lift(
         generator: Trained generator.
         x_train: Real train fingerprints, shape ``[N_train, fp_dim]``.
         y_train: Real train conditions in scaled space, shape ``[N_train, d_c]``.
-        x_test: Real **test** fingerprints, shape ``[N_test, fp_dim]``. Never augmented.
-        y_test: Real test conditions in scaled space, shape ``[N_test, d_c]``.
+        x_test: Real held-out fingerprints to score on (the test split for the report, val
+            for checkpoint selection), shape ``[N_test, fp_dim]``. Never augmented.
+        y_test: Their conditions in scaled space, shape ``[N_test, d_c]``.
         scaler: The persisted conditioning scaler (targets are scored in real units).
         target_index: Column of the target property in the condition matrix.
         z_dim: Latent dimension.
@@ -106,11 +110,13 @@ def downstream_lift(
         regressor_name: See :func:`make_regressor`.
         regressor_params: Estimator keyword arguments.
         seed: Base seed; repeat ``s`` uses ``seed + s``.
+        include_tstr: Also fit the synthetic-only (TSTR) model. In-training checkpoint
+            selection turns it off to save time.
         device: Device to run the generator on.
 
     Returns:
         ``downstream_rmse_lift`` (mean RMSE lift, target units) plus ``downstream/*``:
-        mean/std of baseline, augmented and TSTR RMSE and MAE, RMSE lift std, mean % RMSE lift,
+        mean/std of baseline, augmented and (if ``include_tstr``) TSTR RMSE and MAE, RMSE lift std, mean % RMSE lift,
         MAE lift mean/std, the fraction of seeds with positive RMSE lift, and the run sizes.
 
     Raises:
@@ -134,13 +140,13 @@ def downstream_lift(
             "baseline_mae",
             "augmented_rmse",
             "augmented_mae",
-            "tstr_rmse",
-            "tstr_mae",
             "rmse_lift",
             "rmse_lift_pct",
             "mae_lift",
         )
     }
+    if include_tstr:
+        runs.update({"tstr_rmse": [], "tstr_mae": []})
     for s in range(n_seeds):
         run_seed = seed + s
         rows = np.random.default_rng(run_seed).integers(0, len(y_tr_scaled), n_synthetic)
@@ -155,17 +161,18 @@ def downstream_lift(
         base_rmse, base_mae = _errors(fit(x_tr, y_tr), x_te, y_te)
         aug = fit(np.concatenate([x_tr, x_syn]), np.concatenate([y_tr, y_syn]))
         aug_rmse, aug_mae = _errors(aug, x_te, y_te)
-        tstr_rmse, tstr_mae = _errors(fit(x_syn, y_syn), x_te, y_te)
 
         runs["baseline_rmse"].append(base_rmse)
         runs["baseline_mae"].append(base_mae)
         runs["augmented_rmse"].append(aug_rmse)
         runs["augmented_mae"].append(aug_mae)
-        runs["tstr_rmse"].append(tstr_rmse)
-        runs["tstr_mae"].append(tstr_mae)
         runs["rmse_lift"].append(base_rmse - aug_rmse)
         runs["rmse_lift_pct"].append(100.0 * (base_rmse - aug_rmse) / base_rmse)
         runs["mae_lift"].append(base_mae - aug_mae)
+        if include_tstr:
+            tstr_rmse, tstr_mae = _errors(fit(x_syn, y_syn), x_te, y_te)
+            runs["tstr_rmse"].append(tstr_rmse)
+            runs["tstr_mae"].append(tstr_mae)
 
     metrics: dict[str, float] = {}
     for key, values in runs.items():
@@ -189,13 +196,19 @@ def downstream_from_config(
     scaler: Scaler,
     cfg: Any,
     device: str = "cpu",
+    *,
+    section: Any = None,
+    include_tstr: bool = True,
 ) -> dict[str, float]:
     """:func:`downstream_lift` with settings read from ``cfg.eval.downstream``.
+
+    ``section`` replaces ``cfg.eval.downstream`` (the evaluation suite passes a faster variant
+    for in-training selection).
 
     Raises:
         ValueError: ``eval.downstream.target`` is not one of ``data.property_columns``.
     """
-    ds = cfg.eval.downstream
+    ds = section if section is not None else cfg.eval.downstream
     columns = list(cfg.data.property_columns)
     if ds.target not in columns:
         raise ValueError(f"eval.downstream.target '{ds.target}' is not in {columns}.")
@@ -215,5 +228,6 @@ def downstream_from_config(
         regressor_name=ds.regressor.name,
         regressor_params=ds.regressor.params.to_dict(),
         seed=cfg.eval.seed,
+        include_tstr=include_tstr,
         device=device,
     )

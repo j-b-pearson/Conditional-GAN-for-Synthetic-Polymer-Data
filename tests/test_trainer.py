@@ -169,3 +169,16 @@ def test_amp_fit_on_cuda_is_finite(tiny_cfg) -> None:
 
     assert trainer.amp is True
     assert all(math.isfinite(v) for m in history for v in m.values())
+
+
+def test_sample_stats_binarize_at_the_configured_threshold(make_config) -> None:
+    """eval.binarize_threshold drives sample_stats: above every sigmoid output, all rows are empty."""
+    overrides = copy.deepcopy(TINY_TRAINING)
+    overrides["eval"]["binarize_threshold"] = 1.0  # sigmoid output is always < 1
+    cfg = make_config(overrides)
+    build_processed(cfg)
+
+    stats = _trainer(cfg).sample_stats()
+
+    assert stats["sample/mean_bits_set"] == 0.0
+    assert stats["sample/all_zero_frac"] == 1.0
