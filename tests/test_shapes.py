@@ -8,7 +8,7 @@ BatchNorm. CPU-only, deterministic.
 from __future__ import annotations
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 from cgan_polymer.models.discriminator import Critic
 from cgan_polymer.models.generator import Generator

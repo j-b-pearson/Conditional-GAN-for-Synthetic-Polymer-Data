@@ -11,7 +11,7 @@ critic(...).mean()`` for logging anyway. The gradient penalty returns its own sc
 
 from __future__ import annotations
 
-from typing import Callable
+from collections.abc import Callable
 
 import torch
 

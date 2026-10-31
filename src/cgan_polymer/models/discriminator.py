@@ -14,10 +14,11 @@ All dimensions are read from config, never hardcoded.
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Any
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 
 def _make_norm(norm: str, num_features: int) -> nn.Module:
@@ -86,7 +87,7 @@ class Critic(nn.Module):
 
         dims = [fp_dim + cond_dim, *hidden_dims]
         layers: list[nn.Module] = []
-        for in_dim, out_dim in zip(dims[:-1], dims[1:]):
+        for in_dim, out_dim in pairwise(dims):
             layers += [
                 nn.Linear(in_dim, out_dim),
                 _make_norm(norm, out_dim),

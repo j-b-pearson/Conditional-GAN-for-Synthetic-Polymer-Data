@@ -6,8 +6,8 @@ from pathlib import Path
 
 import pytest
 import torch
-import torch.nn as nn
 import yaml
+from torch import nn
 
 from cgan_polymer.models.oracle import Oracle
 from cgan_polymer.utils.config import load_config

@@ -116,7 +116,9 @@ def _load_yaml(path: Path) -> dict[str, Any]:
     if loaded is None:
         return {}
     if not isinstance(loaded, dict):
-        raise ValueError(f"Expected a mapping at the top of {path}, got {type(loaded).__name__}.")
+        # ValueError, not TypeError: the file's content is malformed, not an argument's type.
+        got = type(loaded).__name__
+        raise ValueError(f"Expected a mapping at the top of {path}, got {got}.")  # noqa: TRY004
     return loaded
 
 

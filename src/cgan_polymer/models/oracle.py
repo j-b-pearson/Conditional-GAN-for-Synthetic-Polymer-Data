@@ -14,10 +14,11 @@ Tier 3).
 
 from __future__ import annotations
 
+from itertools import pairwise
 from typing import Any
 
 import torch
-import torch.nn as nn
+from torch import nn
 
 
 class Oracle(nn.Module):
@@ -45,7 +46,7 @@ class Oracle(nn.Module):
 
         dims = [fp_dim, *hidden_dims]
         layers: list[nn.Module] = []
-        for in_dim, out_dim in zip(dims[:-1], dims[1:]):
+        for in_dim, out_dim in pairwise(dims):
             layers += [nn.Linear(in_dim, out_dim), nn.ReLU(inplace=True)]
             if dropout > 0.0:
                 layers.append(nn.Dropout(dropout))

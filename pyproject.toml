@@ -20,7 +20,8 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "black", "mypy", "pre-commit"]
+# ruff/black are pinned: CI installs fresh, and new releases add lint rules (ruff 0.17 did).
+dev = ["pytest", "ruff==0.17.3", "black==26.10.1", "mypy", "pre-commit"]
 app = ["gradio", "fastapi", "uvicorn"]
 
 [build-system]
