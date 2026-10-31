@@ -31,7 +31,7 @@ cgan-polymer/
 │   ├── data.yaml
 │   ├── model.yaml
 │   ├── train.yaml
-│   └── eval.yaml              # evaluation settings (Tiers 2, 3, 5)
+│   └── eval.yaml              # evaluation settings (Tiers 2–5)
 ├── src/
 │   └── cgan_polymer/
 │       ├── __init__.py
@@ -354,6 +354,16 @@ eval:
       min_dist: 0.1
     tsne:                            # passed to sklearn TSNE(**...)
       perplexity: 30
+  downstream:                        # Tier 4 north star; scored on the real test split only
+    target: "Tg"                     # must be one of data.property_columns
+    n_seeds: 5                       # repeats; lift reported as mean +/- std
+    synthetic_ratio: 1.0             # synthetic rows per real train row
+    binarize_synthetic: false        # regressor sees continuous generator output (CLAUDE.md §9)
+    regressor:
+      name: "random_forest"          # random_forest | hist_gb | ridge
+      params:                        # passed to the scikit-learn estimator
+        n_estimators: 300
+        n_jobs: -1
 ```
 
 ### `configs/default.yaml`

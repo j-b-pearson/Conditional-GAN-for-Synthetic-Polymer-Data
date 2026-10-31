@@ -121,6 +121,18 @@ The whole point of the project: does synthetic data make a downstream property m
 4. Report **lift** = baseline error − augmented error (and % improvement), with the real test
    set as the sole judge.
 
+**Implementation choices (T4.4, `eval.downstream`):**
+- *Target:* $T_g$ (the experimental property; `eval.downstream.target`).
+- *Regressor:* random forest (300 trees) by default, chosen up front as the standard
+  fingerprint-QSAR baseline, not by comparing test scores (which would tune on the sacred
+  split). `hist_gb` and `ridge` are available for comparison.
+- *Synthetic rows:* generated for real train condition rows resampled with replacement
+  (`synthetic_ratio` per real row, default 1.0), so the joint property distribution is kept,
+  and labelled with the **requested** $T_g$. Fed to the regressor continuous (CLAUDE.md §9).
+- *Seeds:* each seed redraws the synthetic set and reseeds the regressor. Baseline and
+  augmented models share the seed, so lift is paired per seed. Reported as mean ± sample std.
+- *Selection metric:* `downstream_rmse_lift` = mean RMSE lift in K (higher is better).
+
 **Robustness:**
 - Repeat across several seeds and report mean ± std; a single lucky seed is not evidence.
 - Optionally sweep the synthetic-to-real ratio to find where augmentation helps vs hurts.
