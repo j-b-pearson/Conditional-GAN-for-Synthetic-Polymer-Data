@@ -331,6 +331,19 @@ current one, and writes the local report before logging to W&B.
 - *Earlier test looks:* the T4.4 and T4.6 runs scored the old settings on test (−1.3 and
   −0.5 K) before this tuning. No tuning decision used them.
 
+**Generator-seed confirmation (protocol fixed and committed 2026-10-31, before any run):**
+- *Runs:* `train.seed` 3, 4 and 5. Seeds 0–2 trained the val-tuning generators and 42 is the
+  production run, so these three were never looked at. Everything else is the committed
+  config (8fed1f5); only `train.seed` and `train.checkpoint.dir` change. Each seed runs the
+  production pipeline once: `scripts/train.py` (best.pt chosen on val) then
+  `scripts/evaluate.py` on that best.pt (test scored once). W&B disabled.
+- *Primary result:* the mean over the 4 generators (seeds 42, 3, 4, 5) of each generator's
+  test RMSE lift (each already a mean over the 5 regressor seeds), with a 95% t-interval
+  across generators (df = 3).
+- *Decision rule:* the lift is "confirmed" only if that interval's lower bound is above 0.
+  Otherwise it is reported as "not confirmed". The per-generator values are reported either
+  way. No setting is changed in response to these numbers.
+
 **Next:** (1) firm up the effect size: rerun `make train` + `make eval` with 2–3 more
 `train.seed` values and report test lift over generator seeds too (decide this protocol
 before looking). (2) Fill in the `EVALUATION.md §6.2` thresholds from a stated rationale, not
