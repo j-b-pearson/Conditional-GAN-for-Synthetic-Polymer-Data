@@ -217,7 +217,7 @@ Keep this file authoritative: tick boxes as tasks land, and if a task is partial
 the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
 agent should be able to resume from this file alone.
 
-### Session status (updated 2026-10-30: Phase 4 complete, Tier 4 tuned on val)
+### Session status (updated 2026-10-31: Phase 4 complete, Tier 4 lift confirmed over seeds)
 
 **Done:** Phase 0 (T0.1–T0.5), Phase 1 (T1.1–T1.6), Phase 2 (T2.1–T2.4), Phase 3
 (T3.1–T3.4), and Phase 4 (T4.1–T4.6). `make data` builds the processed Bicerano /
@@ -343,9 +343,17 @@ current one, and writes the local report before logging to W&B.
 - *Decision rule:* the lift is "confirmed" only if that interval's lower bound is above 0.
   Otherwise it is reported as "not confirmed". The per-generator values are reported either
   way. No setting is changed in response to these numbers.
+- *Result (2026-10-31): **confirmed.** Test RMSE lift over 4 generators **+1.24 K, 95% CI
+  [+0.33, +2.15]** (between-generator sd 0.57).* Per generator (best.pt epoch, val lift at
+  selection → test lift ± regressor-seed sd): seed 42 ep 900, +17.1 → **+1.58 ± 1.21**
+  (+4.2%); seed 3 ep 850, +17.4 → **+1.87 ± 2.13** (+4.8%); seed 4 ep 950, +10.3 → **+0.86 ±
+  2.56** (+2.2%); seed 5 ep 800, +16.6 → **+0.66 ± 0.74** (+1.7%). All four are positive,
+  4 of 5 regressor seeds are positive for every generator, and MAE lift is +0.9 to +1.5 K.
+  Baseline test RMSE is 38.1 K, so the lift is about **3% (1.7–4.8%)**. Tier-3 Tg error is
+  28–30 K for all four. The val readings at selection (+10 to +17 K) overstate test by about
+  10×, so val lift should not be quoted as the effect size.
 
-**Next:** (1) firm up the effect size: rerun `make train` + `make eval` with 2–3 more
-`train.seed` values and report test lift over generator seeds too (decide this protocol
-before looking). (2) Fill in the `EVALUATION.md §6.2` thresholds from a stated rationale, not
-from these numbers. (3) Phase 5: T5.1 (HF registry) is unblocked. The dataset license was
+**Next:** (1) Done 2026-10-31: the lift is confirmed over generator seeds (above).
+(2) Fill in the `EVALUATION.md §6.2` thresholds from a stated rationale, not from these
+numbers. (3) Phase 5: T5.1 (HF registry) is unblocked. The dataset license was
 confirmed by the maintainer on 2026-10-28 (`DATA.md §3.7`).
