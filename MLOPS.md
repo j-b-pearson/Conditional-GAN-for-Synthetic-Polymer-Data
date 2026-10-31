@@ -80,6 +80,11 @@ Kicking off runs can be manual (open notebook, run all) or automated via the Kag
   metric** (default: downstream augmentation lift; fall back to conditioning-fidelity error if
   the downstream experiment is not yet wired). The promotion rule lives in the trainer's
   checkpoint callback (`monitor` / `mode` in `configs/train.yaml`).
+- **Which split:** the selection metric is computed on the **val** split
+  (`val/downstream_rmse_lift`). The test split is used once, by `make eval`, to report the
+  chosen checkpoint's result. Choosing checkpoints by test lift would tune on the test set and
+  bias the reported lift upward (decided 2026-10-30). The val split is small (32 rows), so the
+  selection signal is noisy; that is the accepted cost.
 - **What is pushed:** the `.pt` checkpoint (generator + critic + optimizer state + config
   snapshot), plus a **model card** stating: dataset + manifest hash, config, W&B run URL, and
   the headline evaluation metrics.

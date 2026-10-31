@@ -131,7 +131,11 @@ The whole point of the project: does synthetic data make a downstream property m
   and labelled with the **requested** $T_g$. Fed to the regressor continuous (CLAUDE.md §9).
 - *Seeds:* each seed redraws the synthetic set and reseeds the regressor. Baseline and
   augmented models share the seed, so lift is paired per seed. Reported as mean ± sample std.
-- *Selection metric:* `downstream_rmse_lift` = mean RMSE lift in K (higher is better).
+- *Selection metric:* mean RMSE lift in K (higher is better). For checkpoint selection during
+  training it is computed on the **val** split and logged as `val/downstream_rmse_lift`; the
+  final `make eval` report scores the chosen checkpoint once on the test split
+  (`test/downstream_rmse_lift`). Selecting checkpoints by test lift would tune on the test set
+  and inflate the reported result (decided 2026-10-30; `docs/MLOPS.md §5.4`).
 
 **Robustness:**
 - Repeat across several seeds and report mean ± std; a single lucky seed is not evidence.
@@ -140,8 +144,8 @@ The whole point of the project: does synthetic data make a downstream property m
   stringent sanity check — useful diagnostically even if augmentation is the headline.
 
 **Pass condition:** real+synthetic beats real-only on the held-out real test set, consistently
-across seeds. This is the criterion the model-registry promotion rule keys on
-(`docs/MLOPS.md §5.4`).
+across seeds. Checkpoint selection and registry promotion key on the same lift computed on the
+val split; the test-split number is the reported result (`docs/MLOPS.md §5.4`).
 
 ---
 

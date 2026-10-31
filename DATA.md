@@ -123,7 +123,8 @@ generation and evaluation apply the identical transform (and its inverse).
 - **Stratify by a binned property** (e.g. bin $T_g$ into deciles) so each split covers the
   property range — important in the small-data regime and for a fair downstream test.
 - The **test split is real-only and sacred**: it is never augmented and is the sole basis for
-  the north-star downstream-utility comparison.
+  the *reported* north-star downstream-utility result. Nothing is tuned or selected on it:
+  checkpoint selection uses the val split (`docs/MLOPS.md §5.4`).
 - Fixed seed; splits are reproducible and saved (indices persisted) so the same real test set
   is reused across all experiments.
 

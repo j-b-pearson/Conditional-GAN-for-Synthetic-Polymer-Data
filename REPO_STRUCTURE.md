@@ -321,7 +321,7 @@ train:
     dir: "artifacts/checkpoints"
     save_every_epochs: 10
     keep_last: 3
-    monitor: "downstream_rmse_lift"  # promotion selection metric
+    monitor: "val/downstream_rmse_lift"  # selection metric, computed on val (MLOPS §5.4)
     mode: "max"
 ```
 
