@@ -11,6 +11,7 @@ directly; adjust names to the chosen dataset/registry.
 ```
 cgan-polymer/
 ├── README.md
+├── LICENSE                     # MIT
 ├── CLAUDE.md
 ├── pyproject.toml
 ├── Makefile
@@ -443,7 +444,7 @@ registry:
   revision: null                     # pull a pinned revision (commit sha / tag); null = latest
   bundle_dir: "artifacts/bundle"     # local staging dir for a model promotion (T5.2)
   card:                              # model card front matter
-    license: null                    # SPDX id; null until the repo has a LICENSE
+    license: "mit"                   # SPDX id (lower-case, as the Hub expects); matches LICENSE
     tags: ["pytorch", "gan", "wgan-gp", "polymers", "cheminformatics", "morgan-fingerprints"]
 ```
 

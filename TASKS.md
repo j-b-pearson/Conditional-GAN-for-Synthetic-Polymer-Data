@@ -329,11 +329,19 @@ agent should be able to resume from this file alone.
   not tuned away.
 
 **Not done, needs the maintainer:**
-- **Choices:** pick HF repo ids (`configs/registry.yaml`) and a LICENSE.
+- **Choices:** made 2026-11-07. License MIT (matches the dataset). HF repo names
+  `<hf-user>/cgan-polymer-fingerprints` (dataset), `<hf-user>/cgan-polymer-wgan-gp`
+  (model) and `<hf-user>/cgan-polymer-demo` (Space), all created private. The maintainer
+  checks the private Space before making anything public. The ids go into
+  `configs/registry.yaml` once the HF username is known from the token.
 - **Data and training:** `make push-data`, then run `notebooks/kaggle_train.ipynb` on
   Kaggle with secrets.
 - **Deployment setup:** create the `huggingface-space` GitHub environment with a required
-  reviewer, add the `HF_TOKEN` secret and the `HF_SPACE_REPO` / `HF_MODEL_REPO` variables.
+  reviewer. GitHub refused the reviewer rule on 2026-11-07 while the repo was private on a
+  free plan (HTTP 422, "billing plan"), so do this after the repo is public. Do not keep
+  the environment without the rule: an ungated environment lets deploys run without
+  approval. Then add the `HF_TOKEN` secret and the `HF_SPACE_REPO` / `HF_MODEL_REPO`
+  variables. Until then, the first deploy is a manual `scripts/deploy_space.py` run.
 - **Publishing:** approve the first deploy, give the Space an `HF_TOKEN` secret if the
   model repo stays private, then make the Space public. Until then the PROJECT_SCOPE
   "Deployment: live on HF Spaces" criterion is unmet.

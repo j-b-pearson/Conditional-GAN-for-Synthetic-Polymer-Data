@@ -4,6 +4,7 @@
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
 ![PyTorch](https://img.shields.io/badge/PyTorch-WGAN--GP-ee4c2c)
 ![Code style: black](https://img.shields.io/badge/code%20style-black-000000)
+[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
 
 A **conditional Wasserstein GAN with gradient penalty** that generates 2048-bit Morgan
 fingerprints of polymer repeat units for a requested glass-transition temperature
@@ -183,7 +184,8 @@ Full tree and module contracts: [REPO_STRUCTURE.md](REPO_STRUCTURE.md).
 2. Push the dataset and run the Kaggle notebook.
 3. Configure the `huggingface-space` GitHub environment with a reviewer.
 4. Approve the first Space deploy and make it public.
-5. Pick a license.
 
 **Data:** Bicerano / HT-MD via Hugging Face (`AdrianM0/bicerano_polymers`). The license
 was confirmed with the dataset maintainer; see DATA.md §3.7.
+
+**License:** MIT ([LICENSE](LICENSE)), the same as the dataset.

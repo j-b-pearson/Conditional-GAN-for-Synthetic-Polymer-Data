@@ -120,6 +120,12 @@ Kicking off runs can be manual (open notebook, run all) or automated via the Kag
 workflow is triggered by hand or by a `model-promoted` `repository_dispatch`. A Hugging Face
 webhook cannot send GitHub's auth header itself, so a webhook needs a small relay.
 
+Required reviewers on an environment are not available for a **private** repo on GitHub's
+free plan: on 2026-11-07 the API refused the rule with HTTP 422 ("billing plan"), even
+though it still created the environment. Create the environment only once the repo is
+public, or on a paid plan, and check that the rule is really set. An environment without
+the rule does not gate anything.
+
 > ⚠️ **Deployment is a gated action.** Publishing a new public model version or a new public
 > Space build is a publish operation — a human confirms the promotion; agents propose it and
 > prepare the artifacts but do not auto-publish.
