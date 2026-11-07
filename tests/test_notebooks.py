@@ -13,6 +13,9 @@ KAGGLE = NOTEBOOKS / "kaggle_train.ipynb"
 
 # Token shapes for HF, W&B (40 hex) and Kaggle (32 hex) keys.
 _SECRET_PATTERN = re.compile(r"hf_[A-Za-z0-9]{20,}|\b[0-9a-f]{40}\b|\b[0-9a-f]{32}\b")
+# Public hex ids committed in the configs (e.g. the pinned HF dataset revision) are not secrets.
+_CONFIG_TEXT = "".join(p.read_text() for p in (NOTEBOOKS.parent / "configs").glob("*.yaml"))
+_PUBLIC_IDS = set(re.findall(r"[0-9a-f]{32,40}", _CONFIG_TEXT))
 
 
 def _cells(path: Path, cell_type: str) -> list[str]:
@@ -77,4 +80,5 @@ def test_notebooks_contain_no_secrets(path: Path) -> None:
         for output in cell.get("outputs", []):
             chunks.append("".join(output.get("text", [])))
             chunks.append("".join(output.get("data", {}).get("text/plain", [])))
-        assert not _SECRET_PATTERN.search("\n".join(chunks)), f"secret-like string in {path.name}"
+        found = set(_SECRET_PATTERN.findall("\n".join(chunks))) - _PUBLIC_IDS
+        assert not found, f"secret-like string in {path.name}: {sorted(found)}"

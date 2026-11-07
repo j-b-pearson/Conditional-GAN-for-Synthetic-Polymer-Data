@@ -236,10 +236,15 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   Depends on: T4.4
   Acceptance: Tier-4 lift reported over multiple seeds; optional synthetic:real ratio curve produced.
 
-- [ ] **T7.3 — EDA notebook**
+- [x] **T7.3 — EDA notebook**
   Files: `notebooks/01_eda.ipynb`.
   Depends on: T1.6
   Acceptance: property distributions, fingerprint density, and split coverage visualized on the real dataset.
+  — Done 2026-11-07: executed on the processed data and committed with outputs. Findings:
+  313 polymers (249 train); Tg 130–685 K, density right-skewed, Spearman ρ ≈ 0.53 between
+  them; about 26 of 2048 bits set per polymer, with only 47 bits set in more than 10% of
+  polymers; 13% of train polymers have a near-duplicate (Tanimoto ≥ 0.9); the splits match
+  (Tg KS p ≈ 0.98). One test row (Tg 685 K) lies above the train maximum.
 
 - [ ] **T7.4 — Final polish**
   Files: README badges, model card, docstrings/type hints.
