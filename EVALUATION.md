@@ -175,9 +175,19 @@ Tier 5 UMAP overlay. **A run without a Tier 4 result is not promotable.**
 
 ## 6.2 Acceptance thresholds (set once, then hold fixed)
 
-Fill these in after an initial baseline so they are grounded in the data, then treat them as
-the bar for "success" per `docs/PROJECT_SCOPE.md §1.5`:
+Fixed on 2026-11-07 (T7.1) in `configs/eval.yaml → eval.acceptance`. Each bar is derived
+from a stated reason, not from the numbers it judges. They are the bar for "success" per
+`docs/PROJECT_SCOPE.md §1.5`. `make eval` reports each check as `summary/accept_*`, plus
+`summary/acceptance_pass`.
 
-- Tier 3 conditioning MAE ≤ _TBD_ (in property units).
-- Tier 4 augmentation lift ≥ _TBD_ % RMSE improvement, positive across ≥ _N_ seeds.
-- Tier 2 MMD / Fréchet-in-FP below the baseline generator by _TBD_.
+| Tier | Bar | Reason |
+|---|---|---|
+| 2 | MMD² **and** Fréchet-FP ≤ 1.0 × the **independent-bits baseline**, and no collapse flag | The baseline samples every bit independently at its real frequency (`distribution.independent_bits_baseline`). It matches every bit marginal but no structure, so a generator that cannot beat it has learned nothing beyond bit counts. |
+| 3 | For **Tg**: conditioning MAE ≤ 0.5 × the shuffled-condition MAE **and** ≤ 2 × the oracle's own val MAE | Conditioning must remove at least half the error of ignoring the condition. The recovered error may be at most twice the error the oracle makes on real data, its noise floor. |
+| 3 | For **density**: beats shuffled only (existing `summary/tier3_density_beats_shuffled`) | The density oracle is too weak (val Spearman 0.47 vs 0.98 for Tg) to support an MAE bar. A bar it cannot measure would be noise. |
+| 4 | Per run: mean test RMSE lift ≥ **1 %** of the baseline RMSE, positive for ≥ **60 %** of regressor seeds (3 of 5) | Below 1 % the gain is not worth the generator. Requiring a majority of seeds stops one lucky seed from carrying the mean. |
+| 4 | Across generator seeds: ≥ **3** independently trained generators, and the 95 % t-interval of their mean test lift excludes 0 (`scripts/robustness.py seeds`) | One training run's ± only covers regressor seeds. The 2026-10-31 check showed that the spread between generators is the larger source of noise. |
+
+The single-run Tier-4 bar is deliberately modest. The test split has 32 rows, and the val
+estimates overstated the test lift about tenfold (TASKS.md, Tier 4 record), so a large bar
+would mostly measure luck. Results against these bars are recorded in TASKS.md (T7.1).

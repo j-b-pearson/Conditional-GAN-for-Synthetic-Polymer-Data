@@ -40,4 +40,15 @@ eval:
       regressor:
         params:
           n_estimators: 100
+  acceptance:                        # EVALUATION.md §6.2: fixed 2026-11-07 from stated reasons; do not tune
+    tier2_max_ratio_vs_baseline: 1.0 # MMD^2 and Frechet-FP must be below the independent-bits baseline
+    tier3:
+      columns: ["Tg"]                # held to the MAE bars; density's oracle is too weak to judge it
+      max_mae_ratio_vs_shuffled: 0.5 # conditioning removes at least half the error of ignoring it
+      max_mae_over_oracle_floor: 2.0 # recovered error at most twice the oracle's own error on real data
+    tier4:
+      min_lift_pct: 1.0              # mean test RMSE improvement of at least 1% of the baseline RMSE
+      min_positive_frac: 0.6         # and positive for at least 3 of 5 regressor seeds
+      min_generator_seeds: 3         # across generator seeds (scripts/robustness.py seeds) ...
+      confidence: 0.95               # ... the mean lift's confidence interval must exclude 0
   report_dir: "artifacts/eval"       # make eval writes report.json + figures here (git-ignored)

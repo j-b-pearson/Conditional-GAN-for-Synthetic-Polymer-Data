@@ -147,3 +147,35 @@ def distribution_from_config(real: ArrayLike, synthetic: ArrayLike, cfg: Any) ->
             eps=dist.frechet_eps,
         ),
     }
+
+
+def independent_bits_baseline(
+    real: ArrayLike, n: int, *, threshold: float, seed: int
+) -> np.ndarray:
+    """Sample a trivial "generator": every bit drawn independently at its real frequency.
+
+    It reproduces each bit's marginal frequency exactly but none of the correlations between
+    bits. A GAN that cannot beat it on MMD / Fréchet distance has not learned fingerprint
+    structure beyond bit counts, so it is the Tier-2 reference (EVALUATION.md §6.2).
+
+    Args:
+        real: Real fingerprints, shape ``[N, fp_dim]`` (binarized at ``threshold``).
+        n: Number of baseline samples.
+        threshold: Binarization threshold.
+        seed: Random seed.
+
+    Returns:
+        Binary samples as float32, shape ``[n, fp_dim]``.
+    """
+    frequency = binarize(real, threshold).mean(axis=0)
+    rng = np.random.default_rng(seed)
+    return (rng.random((n, frequency.shape[0])) < frequency).astype(np.float32)
+
+
+def baseline_distribution_from_config(real: ArrayLike, n: int, cfg: Any) -> dict[str, float]:
+    """:func:`distribution_from_config` for an :func:`independent_bits_baseline` sample of size
+    ``n``, with keys ``baseline_mmd2`` and ``baseline_frechet_fp``."""
+    baseline = independent_bits_baseline(
+        real, n, threshold=cfg.eval.binarize_threshold, seed=cfg.eval.seed
+    )
+    return {f"baseline_{k}": v for k, v in distribution_from_config(real, baseline, cfg).items()}

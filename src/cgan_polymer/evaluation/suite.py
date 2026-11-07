@@ -25,6 +25,7 @@ from matplotlib.figure import Figure
 
 from cgan_polymer.data.dataset import PolymerFPDataset, load_splits
 from cgan_polymer.data.preprocess import SCALER_FILENAME, Scaler, load_scaler
+from cgan_polymer.evaluation.acceptance import acceptance_checks
 from cgan_polymer.evaluation.conditioning import (
     conditioning_from_config,
     fit_oracles,
@@ -32,7 +33,10 @@ from cgan_polymer.evaluation.conditioning import (
     oracle_noise_floor,
     scatter_figure,
 )
-from cgan_polymer.evaluation.distribution import distribution_from_config
+from cgan_polymer.evaluation.distribution import (
+    baseline_distribution_from_config,
+    distribution_from_config,
+)
 from cgan_polymer.evaluation.downstream import SELECTION_METRIC, downstream_from_config
 from cgan_polymer.evaluation.validity import validity_from_config
 from cgan_polymer.evaluation.visualize import overlay_from_config
@@ -110,8 +114,10 @@ def evaluate_generator(
         with_figures: Build the Tier-3 scatter and Tier-5 overlay.
 
     Returns:
-        A :class:`SuiteResult` with ``tier2/*``, ``tier3/*``, ``test/*`` and ``summary/*``
-        metrics and, if requested, ``tier3/conditioning_scatter`` and ``tier5/overlay`` figures.
+        A :class:`SuiteResult` with ``tier2/*`` (including the independent-bits
+        ``baseline_*`` reference), ``tier3/*``, ``test/*`` and ``summary/*`` (including the
+        ``eval.acceptance`` checks, :mod:`cgan_polymer.evaluation.acceptance`) metrics and,
+        if requested, ``tier3/conditioning_scatter`` and ``tier5/overlay`` figures.
     """
     columns = list(cfg.data.property_columns)
     train, val, test, scaler = data.train, data.val, data.test, data.scaler
@@ -125,6 +131,8 @@ def evaluate_generator(
     validity["collapse_reasons"] = ",".join(validity["collapse_reasons"])
     result.metrics.update(_prefixed("tier2/", validity))
     result.metrics.update(_prefixed("tier2/", distribution_from_config(train.X, synthetic, cfg)))
+    baseline = baseline_distribution_from_config(train.X, len(synthetic), cfg)
+    result.metrics.update(_prefixed("tier2/", baseline))
 
     # Tier 3
     if oracles is None:
@@ -151,6 +159,8 @@ def evaluate_generator(
             "summary/tier4_positive_lift": lift[SELECTION_METRIC] > 0,
         }
     )
+    if "acceptance" in cfg.eval:
+        result.metrics.update(acceptance_checks(result.metrics, cfg))
 
     if with_figures:
         result.figures["tier3/conditioning_scatter"] = scatter_figure(conditioning)

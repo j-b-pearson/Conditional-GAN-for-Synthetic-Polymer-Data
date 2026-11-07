@@ -226,15 +226,47 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 
 ## Phase 7 — Hardening
 
-- [ ] **T7.1 — Set acceptance thresholds**
+- [x] **T7.1 — Set acceptance thresholds**
   Files: `docs/EVALUATION.md §6.2`.
   Depends on: T4.6
   Acceptance: Tier-3 MAE and Tier-4 lift thresholds filled from the first real baseline and frozen.
+  — Done 2026-11-07. Bars and reasons are in `EVALUATION.md §6.2` and
+  `configs/eval.yaml → eval.acceptance`, written before the re-evaluation:
+  - **Tier 2:** MMD² and Fréchet-FP must be no worse than a new **independent-bits
+    baseline**, with no collapse.
+  - **Tier 3:** Tg MAE ≤ 0.5× shuffled and ≤ 2× the oracle floor. Density only has to
+    beat shuffled.
+  - **Tier 4:** lift ≥ 1% with ≥ 60% of seeds positive, and a cross-generator 95% CI above 0.
 
-- [ ] **T7.2 — Robustness sweeps**
+  `make eval` now reports `summary/accept_*` and `summary/acceptance_pass`.
+
+  **Result on the 4 generators (seeds 42, 3, 4, 5):**
+  - **Tier 3:** all pass (Tg MAE 28–30 K vs 129–133 K shuffled, floor 21 K).
+  - **Tier 4:** all pass per run, and across seeds (+1.24 K, CI [+0.33, +2.15]).
+  - **Tier 2:** fails for 3 of 4. Fréchet-FP is far below the baseline (1.28–1.46 vs 5.49),
+    but MMD² sits at the baseline: 0.0111 / 0.0070 / 0.0079 / 0.0076 vs 0.0070. Seed 3
+    passes only marginally (0.00696). So `acceptance_pass` is true only for seed 3.
+  - **Likely cause:** binarized samples set about 19–20 bits vs 25.8 for real polymers,
+    and the Tanimoto kernel is sensitive to bit count, which the baseline matches by
+    construction.
+
+  **The bars were not moved.** Possible follow-ups (not done): a bit-count-aware generator
+  objective, or reporting MMD on count-matched samples, as a new decision.
+
+- [x] **T7.2 — Robustness sweeps**
   Files: `scripts/evaluate.py` (seed loop), optional ratio sweep.
   Depends on: T4.4
   Acceptance: Tier-4 lift reported over multiple seeds; optional synthetic:real ratio curve produced.
+  — Done 2026-11-07 as `scripts/robustness.py` + `evaluation/robustness.py`, rather than a
+  loop inside `evaluate.py`: generator seeds need separate training runs, which `--set
+  train.seed=N` now provides.
+  - **`seeds`** aggregates the `make eval` reports. It refuses reports on mixed datasets or
+    the same checkpoint twice. On seeds 42/3/4/5 it reproduces +1.24 K, CI [+0.33, +2.15].
+  - **`ratios`** re-scores one generator at several synthetic:real ratios, on val by
+    default. For the production best.pt on val: +3.9 / +6.1 / +10.4 / +14.5 / +11.9 K at
+    0.25 / 0.5 / 1 / 2 / 4.
+  - **Bias:** that checkpoint was selected on val at ratio 2, so this val curve is biased
+    upward. Its shape is informative, its level is not.
 
 - [x] **T7.3 — EDA notebook**
   Files: `notebooks/01_eda.ipynb`.
