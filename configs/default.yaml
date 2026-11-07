@@ -5,4 +5,5 @@ defaults:
   - train
   - eval
   - registry
+  - app
 # Loader responsibility: assert model.cond_dim == len(data.property_columns).

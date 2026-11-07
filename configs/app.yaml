@@ -1,0 +1,14 @@
+app:                                 # demo app (app/app.py, T6.1)
+  source: "hub"                      # hub: pull registry.model_repo | local: use bundle_dir as is
+  bundle_dir: "artifacts/bundle"     # local serving bundle, or where a hub pull lands
+  default_n: 64                      # fingerprints per request
+  max_n: 512
+  seed: 0                            # default sampling seed (the user can change it)
+  allow_extrapolation: false         # refuse targets outside each property's training range
+  host: "0.0.0.0"
+  port: 7860                         # Hugging Face Spaces' default app port
+
+generate:                            # scripts/generate.py (`make generate`)
+  default_n: 1000
+  seed: 0
+  out_dir: "artifacts/generated"

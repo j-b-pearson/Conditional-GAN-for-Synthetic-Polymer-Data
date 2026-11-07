@@ -192,10 +192,18 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 
 ## Phase 6 — Deployment
 
-- [ ] **T6.1 — Demo app**
+- [x] **T6.1 — Demo app**
   Files: `app/app.py`, `app/requirements.txt`.
   Depends on: T5.1
   Acceptance: loads latest checkpoint **and persisted scaler**; user picks a target property → generates N fingerprints → shows bit summary, oracle-recovered property, and UMAP overlay; no `<form>` misuse; no secrets in client.
+  — Done 2026-11-07: Gradio app over a serving bundle (pulled from `registry.model_repo`, or
+  `CGAN_MODEL_REPO` on a Space, or a local bundle with `--source local`). Shared logic is in
+  `src/cgan_polymer/inference.py` (`ServingModel`), also used by the new `scripts/generate.py`
+  (`make generate` was pointing at a script that did not exist). Sliders are limited to each
+  property's training range, and extrapolation is refused. UMAP is fit once on the reference
+  set and new samples are transformed into it. Checked by hand in a browser on the production
+  bundle: Tg 362 requested → oracle recovers 370.6 ± 28 K. The first request takes ~25 s
+  (UMAP compiling); later ones are fast. Settings are in `configs/app.yaml`.
 
 - [ ] **T6.2 — Container & Space deploy**
   Files: `app/Dockerfile`, `.github/workflows/deploy.yml` (optional webhook).

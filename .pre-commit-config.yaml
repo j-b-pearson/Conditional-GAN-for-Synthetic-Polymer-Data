@@ -1,4 +1,4 @@
-# Pre-commit hooks mirroring `make lint` (ruff check + black --check on src/tests/scripts).
+# Pre-commit hooks mirroring `make lint` (ruff check + black --check on src/tests/scripts/app).
 # Local `system` hooks use the ruff/black installed by `pip install -e ".[dev]"`, so the hook
 # and CI always run the same tool versions and no hook repo is fetched over the network.
 repos:
@@ -9,10 +9,10 @@ repos:
         entry: ruff check --force-exclude
         language: system
         types: [python]
-        files: ^(src|tests|scripts)/
+        files: ^(src|tests|scripts|app)/
       - id: black
         name: black --check
         entry: black --check
         language: system
         types: [python]
-        files: ^(src|tests|scripts)/
+        files: ^(src|tests|scripts|app)/

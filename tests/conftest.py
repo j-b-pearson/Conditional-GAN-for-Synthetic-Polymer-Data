@@ -179,3 +179,15 @@ def trained_run(make_config, tmp_path: Path) -> tuple[Path, Path, Config]:
         wandb_module=wandb,
     )
     return config_path, Path(cfg.train.checkpoint.dir) / "best.pt", cfg
+
+
+@pytest.fixture
+def bundle_dir(trained_run) -> Path:
+    """A serving bundle staged offline from the tiny run (``push_model.py --dry-run``)."""
+    config_path, best, _ = trained_run
+    out = best.parent / "bundle"
+    load_script("push_model").main(
+        ["--config", str(config_path), "--checkpoint", str(best), "--device", "cpu",
+         "--dry-run", "--set", f"registry.bundle_dir={out.as_posix()}"]
+    )  # fmt: skip
+    return out

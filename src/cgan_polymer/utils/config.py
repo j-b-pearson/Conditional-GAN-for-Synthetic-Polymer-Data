@@ -22,7 +22,7 @@ from typing import Any
 
 import yaml
 
-# Sections every resolved config must contain. ``eval`` and ``registry`` are composed by
+# Sections every resolved config must contain. ``eval``, ``registry`` and ``app`` are composed by
 # ``default.yaml`` too but are optional here: only the code that uses them reads them.
 _KNOWN_SECTIONS: tuple[str, ...] = ("data", "model", "train")
 

@@ -1,0 +1,15 @@
+# Serving set for the demo container (app/Dockerfile). Pinned to the versions the model was
+# trained and tested with: scikit-learn must match the version that pickled the persisted
+# scaler. CPU-only torch keeps the image small (HF Spaces CPU tier).
+--extra-index-url https://download.pytorch.org/whl/cpu
+torch==2.11.0
+rdkit==2026.3.3
+scikit-learn==1.7.2
+joblib==1.5.3
+numpy==2.2.6
+pandas==2.3.3
+scipy==1.15.3
+matplotlib==3.10.9
+umap-learn==0.5.12
+huggingface_hub==1.19.0
+gradio==6.31.0
