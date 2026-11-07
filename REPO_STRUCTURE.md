@@ -15,8 +15,10 @@ cgan-polymer/
 ├── pyproject.toml
 ├── Makefile
 ├── .gitignore
+├── .dockerignore              # keeps data, weights and .env out of the image context
 ├── .env.example
-├── docs/
+├── .pre-commit-config.yaml
+├── docs/                      # (these docs live at the repo root in this checkout)
 │   ├── PROJECT_SCOPE.md
 │   ├── ARCHITECTURE.md
 │   ├── DATA.md
@@ -27,19 +29,22 @@ cgan-polymer/
 │   ├── ROADMAP.md
 │   └── TASKS.md
 ├── configs/
-│   ├── default.yaml           # composes data + model + train + eval
+│   ├── default.yaml           # composes the sections below
 │   ├── data.yaml
 │   ├── model.yaml
 │   ├── train.yaml
-│   └── eval.yaml              # evaluation settings (Tiers 2–5)
+│   ├── eval.yaml              # evaluation settings (Tiers 2–5) + acceptance bars (§6.2)
+│   ├── registry.yaml          # Hugging Face repo ids, visibility, model-card settings
+│   └── app.yaml               # demo app + generate.py settings
 ├── src/
 │   └── cgan_polymer/
 │       ├── __init__.py
+│       ├── inference.py        # ServingModel: generator + persisted scaler + reference set
 │       ├── data/
 │       │   ├── __init__.py
 │       │   ├── download.py     # fetch raw data (HF / URL / local)
 │       │   ├── featurize.py    # SMILES -> Morgan fingerprint (RDKit)
-│       │   ├── preprocess.py   # scaling (persist scaler), stratified splits
+│       │   ├── preprocess.py   # scaling (persist scaler), stratified splits, data hash
 │       │   └── dataset.py      # torch Dataset / DataLoader
 │       ├── models/
 │       │   ├── __init__.py
@@ -55,16 +60,19 @@ cgan-polymer/
 │       │   ├── __init__.py
 │       │   ├── validity.py     # bit stats, Tanimoto
 │       │   ├── conditioning.py # oracle-based property alignment
-│       │   ├── distribution.py # MMD, Fréchet-in-fingerprint-space
+│       │   ├── distribution.py # MMD, Fréchet-in-fingerprint-space, independent-bits baseline
 │       │   ├── downstream.py   # augmentation lift / TSTR
 │       │   ├── visualize.py    # UMAP / t-SNE overlays
-│       │   └── suite.py        # runs all tiers; val-split selection hook
+│       │   ├── suite.py        # runs all tiers; val-split selection hook
+│       │   ├── acceptance.py   # EVALUATION §6.2 pass/fail checks
+│       │   └── robustness.py   # lift across generator seeds; synthetic:real ratio curve
 │       ├── registry/
 │       │   ├── __init__.py
-│       │   └── hf_hub.py       # push/pull datasets + checkpoints + model card
+│       │   ├── hf_hub.py       # push/pull datasets + model bundles + model card
+│       │   └── bundle.py       # the serving bundle + promote-only-if-better rule
 │       └── utils/
 │           ├── __init__.py
-│           ├── config.py       # load/merge YAML -> typed config
+│           ├── config.py       # load/merge YAML -> typed config; --set overrides
 │           ├── seed.py         # seed python/numpy/torch/CUDA
 │           ├── logging.py      # logging + W&B init (secret-scrubbed)
 │           └── provenance.py   # manifest hash + git commit + version for runs
@@ -73,24 +81,23 @@ cgan-polymer/
 │   ├── train.py                # train the WGAN-GP
 │   ├── evaluate.py             # run the five-tier suite against a checkpoint
 │   ├── generate.py             # sample fingerprints for a target property
-│   └── push_model.py           # promote checkpoint to HF model repo
+│   ├── hub_data.py             # push/pull the processed dataset repo
+│   ├── push_model.py           # promote checkpoint to HF model repo (only if better)
+│   ├── robustness.py           # generator-seed summary + ratio curve (T7.2)
+│   └── deploy_space.py         # stage / push the demo Space (human-approved in CI)
 ├── notebooks/
 │   ├── 01_eda.ipynb            # EDA on the real dataset
 │   └── kaggle_train.ipynb      # thin Kaggle training entrypoint
 ├── app/
-│   ├── app.py                  # Gradio/FastAPI demo
-│   ├── requirements.txt
-│   └── Dockerfile
-├── tests/
-│   ├── test_shapes.py
-│   ├── test_featurize.py
-│   ├── test_losses.py
-│   ├── test_gradient_penalty.py
-│   └── test_dataset.py
+│   ├── app.py                  # Gradio demo
+│   ├── requirements.txt        # pinned serving set
+│   ├── Dockerfile
+│   └── space/README.md         # Space card (front matter for a Docker Space)
+├── tests/                      # pytest: one file per module/script, all offline
 └── .github/
     └── workflows/
         ├── ci.yml              # lint + test
-        └── deploy.yml          # (optional) model-version webhook / Spaces trigger
+        └── deploy.yml          # build image, then human-approved Space deploy
 ```
 
 ---
@@ -111,8 +118,12 @@ cgan-polymer/
 | `training/callbacks.py` | Checkpoint + promotion on selection metric. | `CheckpointCallback` |
 | `evaluation/*` | Tiers 2–5 metrics + plots. | pure functions returning metric dicts |
 | `evaluation/suite.py` | Run Tiers 2–5 (test split for Tier 4); val-split selection hook. | `evaluate_generator(...) -> SuiteResult`, `make_selection_eval_fn(cfg, data)` |
-| `registry/hf_hub.py` | Versioned push/pull to HF Hub; write model card. | `push_checkpoint(...)`, `pull_dataset(...)` |
-| `utils/config.py` | Merge YAML into a typed config object. | `load_config(path) -> Config` |
+| `registry/hf_hub.py` | Versioned push/pull to HF Hub (HF_TOKEN only; new repos private); model card. | `push_dataset`, `pull_dataset`, `push_folder`, `pull_folder`, `fetch_registry_metrics`, `build_model_card` |
+| `registry/bundle.py` | Serving bundle (checkpoint, scaler, oracles, reference set, metrics, card); promote-only-if-better. | `write_bundle(...)`, `bundle_metrics(ckpt, report)`, `is_improvement(new, current) -> bool` |
+| `inference.py` | Generate for a target in real units through the persisted scaler; diagnostics. | `ServingModel.from_bundle(dir)`, `.from_checkpoint(cfg, path)`, `.generate(targets, n, seed) -> GenerationResult` (`fingerprints: [n, 2048]`) |
+| `evaluation/acceptance.py` | EVALUATION §6.2 bars as booleans. | `acceptance_checks(metrics, cfg)`, `generator_seed_check(lifts, acceptance)` |
+| `evaluation/robustness.py` | Tier-4 lift across generator seeds; ratio curve. | `seed_summary(reports, acceptance)`, `ratio_curve(generator, data, cfg, ratios)` |
+| `utils/config.py` | Merge YAML into a typed config object; CLI overrides. | `load_config(path) -> Config`, `apply_overrides(cfg, ["k=v"])` |
 | `utils/seed.py` | Global determinism. | `seed_everything(seed)` |
 
 ---
@@ -144,15 +155,25 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest", "ruff", "black", "mypy", "pre-commit"]
+# ruff/black are pinned: CI installs fresh, and new releases add lint rules (ruff 0.17 did).
+dev = ["pytest", "ruff==0.17.3", "black==26.10.1", "mypy", "pre-commit"]
 app = ["gradio", "fastapi", "uvicorn"]
+
+[build-system]
+requires = ["setuptools>=61.0"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
 
 [tool.ruff]
 line-length = 100
 target-version = "py310"
+src = ["src", "tests"]          # tests/conftest.py is first-party for import sorting
 
 [tool.black]
 line-length = 100
+target-version = ["py310"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
@@ -162,19 +183,19 @@ addopts = "-q"
 ### `Makefile`
 
 ```makefile
-.PHONY: setup lint format test data train eval generate app clean
+.PHONY: setup lint format test data train eval generate app push-data pull-data push-model clean
 
 setup:
 	pip install -e ".[dev,app]"
 	pre-commit install
 
 lint:
-	ruff check src tests scripts
-	black --check src tests scripts
+	ruff check src tests scripts app
+	black --check src tests scripts app
 
 format:
-	ruff check --fix src tests scripts
-	black src tests scripts
+	ruff check --fix src tests scripts app
+	black src tests scripts app
 
 test:
 	pytest -q
@@ -189,10 +210,19 @@ eval:
 	python scripts/evaluate.py --config configs/default.yaml --checkpoint artifacts/checkpoints/best.pt
 
 generate:
-	python scripts/generate.py --checkpoint artifacts/checkpoints/best.pt --n 1000 --tg 400
+	python scripts/generate.py --config configs/default.yaml --n 1000 --target Tg=400
 
 app:
 	python app/app.py
+
+push-data:
+	python scripts/hub_data.py push --config configs/default.yaml
+
+pull-data:
+	python scripts/hub_data.py pull --config configs/default.yaml
+
+push-model:
+	python scripts/push_model.py --config configs/default.yaml --report artifacts/eval/report.json
 
 clean:
 	rm -rf .pytest_cache **/__pycache__
@@ -205,14 +235,23 @@ __pycache__/
 *.py[cod]
 .venv/
 .env
-data/
-artifacts/
-wandb/
+# Anchored to repo root so the source package src/cgan_polymer/data/ is NOT ignored.
+/data/
+/artifacts/
+/wandb/
 *.pt
 *.ckpt
 *.joblib
 .DS_Store
 .ipynb_checkpoints/
+
+# Python build / packaging
+*.egg-info/
+build/
+dist/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
 ```
 
 ### `.env.example`
@@ -377,18 +416,67 @@ eval:
       regressor:
         params:
           n_estimators: 100
+  acceptance:                        # EVALUATION.md §6.2: fixed 2026-11-07 from stated reasons; do not tune
+    tier2_max_ratio_vs_baseline: 1.0 # MMD^2 and Frechet-FP must be below the independent-bits baseline
+    tier3:
+      columns: ["Tg"]                # held to the MAE bars; density's oracle is too weak to judge it
+      max_mae_ratio_vs_shuffled: 0.5 # conditioning removes at least half the error of ignoring it
+      max_mae_over_oracle_floor: 2.0 # recovered error at most twice the oracle's own error on real data
+    tier4:
+      min_lift_pct: 1.0              # mean test RMSE improvement of at least 1% of the baseline RMSE
+      min_positive_frac: 0.6         # and positive for at least 3 of 5 regressor seeds
+      min_generator_seeds: 3         # across generator seeds (scripts/robustness.py seeds) ...
+      confidence: 0.95               # ... the mean lift's confidence interval must exclude 0
   report_dir: "artifacts/eval"       # make eval writes report.json + figures here (git-ignored)
+```
+
+### `configs/registry.yaml`
+
+```yaml
+registry:
+  # Hugging Face Hub repos (MLOPS.md §5.4). Repo ids are "<hf-user-or-org>/<name>"; they stay
+  # null until the maintainer picks them. Every script also takes --repo to override.
+  dataset_repo: null                 # processed fingerprints + scaler + manifest
+  model_repo: null                   # promoted checkpoint + serving bundle + model card
+  space_repo: null                   # demo Space (T6.2)
+  private: true                      # new repos are created private; making one public is a human step
+  revision: null                     # pull a pinned revision (commit sha / tag); null = latest
+  bundle_dir: "artifacts/bundle"     # local staging dir for a model promotion (T5.2)
+  card:                              # model card front matter
+    license: null                    # SPDX id; null until the repo has a LICENSE
+    tags: ["pytorch", "gan", "wgan-gp", "polymers", "cheminformatics", "morgan-fingerprints"]
+```
+
+### `configs/app.yaml`
+
+```yaml
+app:                                 # demo app (app/app.py, T6.1)
+  source: "hub"                      # hub: pull registry.model_repo | local: use bundle_dir as is
+  bundle_dir: "artifacts/bundle"     # local serving bundle, or where a hub pull lands
+  default_n: 64                      # fingerprints per request
+  max_n: 512
+  seed: 0                            # default sampling seed (the user can change it)
+  allow_extrapolation: false         # refuse targets outside each property's training range
+  host: "0.0.0.0"
+  port: 7860                         # Hugging Face Spaces' default app port
+
+generate:                            # scripts/generate.py (`make generate`)
+  default_n: 1000
+  seed: 0
+  out_dir: "artifacts/generated"
 ```
 
 ### `configs/default.yaml`
 
 ```yaml
-# Top-level config: include the four below (via your loader's merge logic)
+# Top-level config: compose the sections below (via your loader's merge logic)
 defaults:
   - data
   - model
   - train
   - eval
+  - registry
+  - app
 # Loader responsibility: assert model.cond_dim == len(data.property_columns).
 ```
 
@@ -417,8 +505,8 @@ jobs:
           pip install -e ".[dev]"
       - name: Lint
         run: |
-          ruff check src tests scripts
-          black --check src tests scripts
+          ruff check src tests scripts app
+          black --check src tests scripts app
       - name: Test
         run: pytest -q
 ```
@@ -428,19 +516,48 @@ jobs:
 ## 7.6 App Dockerfile — `app/Dockerfile`
 
 ```dockerfile
+# Demo container (T6.2). Build from the repo root:
+#   docker build -f app/Dockerfile -t cgan-polymer-demo .
+# Run against a local serving bundle (offline):
+#   docker run --rm -p 7860:7860 -v "$PWD/artifacts/bundle:/home/user/app/artifacts/bundle:ro" \
+#     cgan-polymer-demo python app/app.py --source local
+# On a Hugging Face Space it pulls the model repo named by the CGAN_MODEL_REPO variable.
 FROM python:3.11-slim
 
-WORKDIR /app
-COPY app/requirements.txt .
-RUN pip install --no-cache-dir -r requirements.txt
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PIP_DISABLE_PIP_VERSION_CHECK=1 \
+    MPLCONFIGDIR=/tmp/matplotlib \
+    NUMBA_CACHE_DIR=/tmp/numba
 
-COPY src/ ./src/
-COPY app/ ./app/
-RUN pip install --no-cache-dir -e .
+# Spaces run the container as uid 1000; everything the app writes lives under its home.
+RUN useradd --create-home --uid 1000 user
+WORKDIR /home/user/app
 
+COPY app/requirements.txt app/requirements.txt
+RUN pip install -r app/requirements.txt
+
+# The package itself, without its training-only dependencies (wandb, datasets, tqdm).
+COPY pyproject.toml README.md ./
+COPY src/ src/
+RUN pip install --no-deps .
+
+COPY --chown=user configs/ configs/
+COPY --chown=user app/ app/
+RUN mkdir -p artifacts && chown user artifacts
+
+USER user
 EXPOSE 7860
-CMD ["python", "app/app.py"]
+CMD ["python", "app/app.py", "--config", "configs/default.yaml"]
 ```
 
-`app/requirements.txt` should pin the minimal serving set: `torch`, `rdkit`, `scikit-learn`,
-`joblib`, `huggingface_hub`, `numpy`, and `gradio` (or `fastapi` + `uvicorn`).
+`app/requirements.txt` pins the serving set (CPU `torch`, `rdkit`, `scikit-learn`, `joblib`,
+`numpy`, `pandas`, `scipy`, `matplotlib`, `umap-learn`, `huggingface_hub`, `pyyaml`, `gradio`)
+to the versions the model was trained and tested with. `scikit-learn` must match the version
+that pickled the persisted scaler. The package is then installed with `--no-deps`, so the
+training-only dependencies (`wandb`, `datasets`, `tqdm`) stay out of the image.
+
+A Docker Space needs the `Dockerfile` at its root next to a `README.md` with Space front
+matter; `scripts/deploy_space.py` assembles that layout from `app/Dockerfile`,
+`app/space/README.md`, `src/`, `configs/` and `app/`.

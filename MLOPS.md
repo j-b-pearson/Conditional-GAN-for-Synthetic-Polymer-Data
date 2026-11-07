@@ -59,7 +59,8 @@ The Kaggle notebook (`notebooks/kaggle_train.ipynb`) is a **thin entrypoint**:
 2. Authenticate to W&B and HF via Kaggle Secrets (`WANDB_API_KEY`, `HF_TOKEN`).
 3. Pull the processed dataset (fingerprints, scaled conditions, scaler, manifest) from the HF
    **dataset repo**.
-4. Run `scripts/train.py --config configs/default.yaml`, overriding any run-specific values.
+4. Run `scripts/train.py --config configs/default.yaml`, overriding any run-specific values
+   with `--set KEY=VALUE` (e.g. `--set train.seed=3`).
 5. Stream metrics live to W&B: Wasserstein loss $(D_{real} - D_{fake})$, critic loss,
    generator loss, gradient-penalty magnitude, per-epoch sample statistics, and periodic
    diagnostics.
@@ -85,11 +86,20 @@ Kicking off runs can be manual (open notebook, run all) or automated via the Kag
   chosen checkpoint's result. Choosing checkpoints by test lift would tune on the test set and
   bias the reported lift upward (decided 2026-10-30). The val split is small (32 rows), so the
   selection signal is noisy; that is the accepted cost.
-- **What is pushed:** the `.pt` checkpoint (generator + critic + optimizer state + config
-  snapshot), plus a **model card** stating: dataset + manifest hash, config, W&B run URL, and
-  the headline evaluation metrics.
+- **What is pushed:** a **serving bundle** (`registry/bundle.py`): the `.pt` checkpoint
+  (generator + critic + optimizer state + config snapshot), the persisted conditioning scaler,
+  the featurization manifest, frozen per-property oracles, a bit-packed real reference set,
+  `metrics.json` (selection record, provenance, headline test metrics), and a **model card**
+  stating: dataset + manifest hash, config, W&B run URL, and the headline evaluation metrics.
+  One commit per promotion (`scripts/push_model.py`; `--dry-run` stages it offline).
+- **Promotion rule (implemented):** promote only if the checkpoint's stored
+  `val/downstream_rmse_lift` strictly beats the model repo's current `metrics.json`, on the
+  same processed dataset. A different dataset hash is refused rather than compared.
 - **How:** via `src/cgan_polymer/registry/hf_hub.py` using the `huggingface_hub` client. Model
-  weights are Git-LFS backed; never commit weights to the GitHub repo.
+  weights are Git-LFS backed; never commit weights to the GitHub repo. Auth is `HF_TOKEN`
+  only (a cached CLI login is ignored), and new repos are created **private**
+  (`registry.private`). The processed dataset goes to its repo with
+  `scripts/hub_data.py push`; `pull` re-hashes the arrays against the manifest.
 
 ---
 
@@ -102,6 +112,13 @@ Kicking off runs can be manual (open notebook, run all) or automated via the Kag
 - The app loads the latest generator checkpoint **and the persisted scaler** from the model
   repo, then exposes: choose a target property → sample $N$ synthetic fingerprints → show
   diagnostics (bit-activation summary, oracle-recovered property, UMAP overlay).
+
+**As built (T6.2):** `.github/workflows/deploy.yml` builds and smoke-tests the image, then a
+`deploy` job, which runs only after approval in the `huggingface-space` GitHub environment
+(required reviewers), runs `scripts/deploy_space.py`. That script uploads the Space, sets its
+`CGAN_MODEL_REPO` variable and restarts it, so the app pulls the latest promoted model. The
+workflow is triggered by hand or by a `model-promoted` `repository_dispatch`. A Hugging Face
+webhook cannot send GitHub's auth header itself, so a webhook needs a small relay.
 
 > ⚠️ **Deployment is a gated action.** Publishing a new public model version or a new public
 > Space build is a publish operation — a human confirms the promotion; agents propose it and
@@ -117,7 +134,10 @@ Kicking off runs can be manual (open notebook, run all) or automated via the Kag
 | Data featurization | Local or Kaggle | `scripts/prepare_data.py` |
 | Training | Kaggle (T4 GPU) | `notebooks/kaggle_train.ipynb` → `scripts/train.py` |
 | Evaluation | Kaggle or local | `scripts/evaluate.py` |
+| Dataset to/from the Hub | Local → Hub → Kaggle | `scripts/hub_data.py push` / `pull` |
 | Model promotion | Kaggle (end of run) | `scripts/push_model.py` / registry client |
+| Robustness reports | Local or Kaggle | `scripts/robustness.py seeds` / `ratios` |
+| Space deploy (human-approved) | GitHub Actions | `.github/workflows/deploy.yml` → `scripts/deploy_space.py` |
 | Demo serving | HF Spaces (CPU) | `app/app.py` |
 
 ---
