@@ -60,7 +60,8 @@ def hf_token(required: bool) -> str | bool:
     return False
 
 
-def _api(api: Any) -> Any:
+def hub_api(api: Any = None) -> Any:
+    """``api`` if given (tests inject a mock), else a real :class:`huggingface_hub.HfApi`."""
     if api is not None:
         return api
     from huggingface_hub import HfApi
@@ -93,6 +94,7 @@ def push_folder(
     private: bool,
     commit_message: str,
     allow_patterns: list[str] | None = None,
+    space_sdk: str | None = None,
     api: Any = None,
 ) -> str:
     """Create ``repo_id`` if needed (private by default) and upload ``folder`` in one commit.
@@ -100,10 +102,11 @@ def push_folder(
     Args:
         folder: Local directory to upload.
         repo_id: Target repo, ``"<owner>/<name>"``.
-        repo_type: ``"dataset"`` or ``"model"``.
+        repo_type: ``"dataset"``, ``"model"`` or ``"space"``.
         private: Visibility for a *newly created* repo (an existing repo keeps its own).
         commit_message: Hub commit message.
         allow_patterns: Optional glob filter on the uploaded files.
+        space_sdk: SDK for a newly created Space (e.g. ``"docker"``); Spaces only.
         api: Injected ``HfApi``-like client (tests); a real ``HfApi`` when omitted.
 
     Returns:
@@ -117,8 +120,11 @@ def push_folder(
     if not folder.is_dir():
         raise FileNotFoundError(f"Nothing to upload: {folder} is not a directory.")
     token = hf_token(required=True)
-    client = _api(api)
-    client.create_repo(repo_id, repo_type=repo_type, private=private, exist_ok=True, token=token)
+    client = hub_api(api)
+    extra = {"space_sdk": space_sdk} if space_sdk else {}
+    client.create_repo(
+        repo_id, repo_type=repo_type, private=private, exist_ok=True, token=token, **extra
+    )
     info = client.upload_folder(
         repo_id=repo_id,
         repo_type=repo_type,
@@ -141,7 +147,7 @@ def pull_folder(
     api: Any = None,
 ) -> Path:
     """Download a snapshot of ``repo_id`` into ``local_dir`` (anonymous if no ``HF_TOKEN``)."""
-    client = _api(api)
+    client = hub_api(api)
     path = client.snapshot_download(
         repo_id,
         repo_type=repo_type,
@@ -232,7 +238,7 @@ def fetch_registry_metrics(
         RepositoryNotFoundError,
     )
 
-    client = _api(api)
+    client = hub_api(api)
     try:
         path = client.hf_hub_download(
             repo_id, METRICS_FILENAME, revision=revision, token=hf_token(required=False)

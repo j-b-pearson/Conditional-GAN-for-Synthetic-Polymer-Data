@@ -1,0 +1,61 @@
+# Rebuild the demo Space (T6.2, MLOPS.md §5.5).
+#
+# Triggers: run it by hand (Actions → Deploy demo Space → Run workflow), or send a
+# `model-promoted` repository_dispatch event after `push_model.py` promotes a new version
+# (e.g. `gh api repos/<owner>/<repo>/dispatches -f event_type=model-promoted`, or from a
+# Hugging Face model-repo webhook through a small relay: HF webhooks cannot send GitHub's
+# auth header themselves).
+#
+# Publishing is human-approved: the `deploy` job uses the `huggingface-space` environment.
+# Configure it once under Settings → Environments with "Required reviewers"; every run then
+# waits for a person to approve before anything is uploaded. The `build` job (no secrets)
+# runs first, so a broken image is never offered for approval.
+#
+# One-time setup: repository secret HF_TOKEN (a write token, scoped to the Space), and
+# repository variables HF_SPACE_REPO and HF_MODEL_REPO ("<owner>/<name>").
+name: Deploy demo Space
+
+on:
+  workflow_dispatch:
+  repository_dispatch:
+    types: [model-promoted]
+
+concurrency:
+  group: deploy-space
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build the demo image
+        run: docker build -f app/Dockerfile -t cgan-polymer-demo .
+      - name: Smoke-test the image
+        run: >
+          docker run --rm cgan-polymer-demo python -c
+          "import gradio, umap, cgan_polymer.inference; print('image ok')"
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment: huggingface-space   # required reviewers = the human publish gate
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Install
+        run: |
+          python -m pip install --upgrade pip
+          pip install torch --index-url https://download.pytorch.org/whl/cpu
+          pip install -e .
+      - name: Stage, upload and restart the Space
+        env:
+          HF_TOKEN: ${{ secrets.HF_TOKEN }}
+        run: >
+          python scripts/deploy_space.py --config configs/default.yaml
+          --repo "${{ vars.HF_SPACE_REPO }}" --model-repo "${{ vars.HF_MODEL_REPO }}"

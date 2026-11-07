@@ -205,10 +205,22 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   bundle: Tg 362 requested → oracle recovers 370.6 ± 28 K. The first request takes ~25 s
   (UMAP compiling); later ones are fast. Settings are in `configs/app.yaml`.
 
-- [ ] **T6.2 — Container & Space deploy**
+- [x] **T6.2 — Container & Space deploy**
   Files: `app/Dockerfile`, `.github/workflows/deploy.yml` (optional webhook).
   Depends on: T6.1
   Acceptance: image builds; Space rebuilds on new model version via webhook. **Publishing the public model/Space is human-confirmed** — the workflow prepares artifacts, a human approves the publish.
+  — Done 2026-11-07 (deploy not run): `app/Dockerfile` (python:3.11-slim, pinned
+  `app/requirements.txt` with CPU torch, non-root uid 1000, port 7860) builds locally
+  (2.6 GB). The container served the production bundle and gave the same result as the
+  local app. `scripts/deploy_space.py` stages a Docker Space (Dockerfile + Space card + src,
+  configs, app; no data or secrets) and, outside `--dry-run`, uploads it private, sets
+  `CGAN_MODEL_REPO` and restarts it so it serves the latest model.
+  `.github/workflows/deploy.yml` builds and smoke-tests the image, then deploys only behind
+  the `huggingface-space` environment. **Human setup still needed:** configure that
+  environment with required reviewers, add the `HF_TOKEN` secret and the
+  `HF_SPACE_REPO`/`HF_MODEL_REPO` variables, choose repo names, and make the Space public.
+  HF webhooks cannot call GitHub's API directly, so "rebuild on new model version" is a
+  `model-promoted` repository_dispatch (sent by hand or by a small relay), still approval-gated.
 
 ---
 
