@@ -151,7 +151,7 @@ scripts/        prepare_data, train, evaluate, generate, hub_data, push_model,
                 robustness, deploy_space
 notebooks/      01_eda (executed), kaggle_train (thin entrypoint)
 app/            Gradio app, pinned requirements, Dockerfile, Space card
-tests/          ~270 offline pytest tests
+tests/          260+ offline pytest tests
 ```
 
 Full tree and module contracts: [REPO_STRUCTURE.md](REPO_STRUCTURE.md).
