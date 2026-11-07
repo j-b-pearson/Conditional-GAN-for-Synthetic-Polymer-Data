@@ -7,12 +7,14 @@ exercised, but it is generated locally: unit tests never touch the network.
 
 from __future__ import annotations
 
+import copy
 import importlib.util
 import logging
 from collections.abc import Callable
 from pathlib import Path
 from types import ModuleType
 from typing import Any
+from unittest.mock import MagicMock
 
 import pandas as pd
 import pytest
@@ -160,3 +162,20 @@ def make_config(tmp_path: Path, raw_csv: Path) -> Callable[..., Config]:
         return load_config(path)
 
     return _make
+
+
+@pytest.fixture
+def trained_run(make_config, tmp_path: Path) -> tuple[Path, Path, Config]:
+    """(config path, best.pt path, config) after a tiny CPU run of ``scripts/train.py``."""
+    from cgan_polymer.data.preprocess import build_processed
+
+    cfg = make_config(copy.deepcopy(TINY_TRAINING))
+    build_processed(cfg)
+    config_path = tmp_path / "test_config.yaml"
+    wandb = MagicMock()
+    wandb.init.return_value.url = "https://wandb.ai/entity/cgan-polymer/runs/train123"
+    load_script("train").main(
+        ["--config", str(config_path), "--device", "cpu", "--wandb-mode", "disabled"],
+        wandb_module=wandb,
+    )
+    return config_path, Path(cfg.train.checkpoint.dir) / "best.pt", cfg

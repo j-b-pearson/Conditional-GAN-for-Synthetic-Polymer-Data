@@ -166,10 +166,17 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   `huggingface-cli login` is ignored on purpose (`token=False`). Nothing has been pushed to a
   real Hub repo yet: tests mock the client.
 
-- [ ] **T5.2 — `push_model.py` promotion**
+- [x] **T5.2 — `push_model.py` promotion**
   Files: `scripts/push_model.py`.
   Depends on: T5.1, T4.6
   Acceptance: promotes a checkpoint **only** when the selection metric improves over the current registry best.
+  — Done 2026-11-07: compares the checkpoint's stored `val/downstream_rmse_lift` with the
+  model repo's `metrics.json`; promotes only on a strict improvement on the same processed
+  dataset (different dataset hash → refuse). A promotion uploads a serving bundle
+  (`registry/bundle.py`: checkpoint, scaler, manifest, frozen oracles, bit-packed reference
+  set, metrics, model card) as one commit. `--report` adds the `make eval` test metrics and
+  must match the checkpoint epoch. `--dry-run` stages offline; a dry run of the production
+  best.pt gives a 75 MB bundle. No real upload has been made.
 
 - [ ] **T5.3 — Kaggle training notebook**
   Files: `notebooks/kaggle_train.ipynb`.
