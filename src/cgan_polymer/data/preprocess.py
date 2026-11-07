@@ -163,6 +163,28 @@ def _sha256_arrays(arrays: dict[str, np.ndarray]) -> str:
     return digest.hexdigest()
 
 
+SPLITS = ("train", "val", "test")
+_ARRAY_PREFIXES = ("X", "y", "y_raw")
+
+
+def hash_processed_dir(processed_dir: str | Path) -> str:
+    """Recompute ``processed_sha256`` from the ``.npy`` arrays in ``processed_dir``.
+
+    Matches the hash :func:`build_processed` writes to the manifest, so a copy of the
+    processed data (e.g. pulled from the Hub) can be checked against its manifest.
+
+    Raises:
+        FileNotFoundError: An expected ``{X,y,y_raw}_{split}.npy`` file is missing.
+    """
+    directory = Path(processed_dir)
+    arrays = {
+        f"{prefix}_{split}": np.load(directory / f"{prefix}_{split}.npy", allow_pickle=False)
+        for prefix in _ARRAY_PREFIXES
+        for split in SPLITS
+    }
+    return _sha256_arrays(arrays)
+
+
 def build_processed(cfg: Any) -> dict[str, Any]:
     """Build the processed dataset contract (DATA.md §3.6) under ``data.processed_dir``.
 

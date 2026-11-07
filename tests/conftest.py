@@ -7,9 +7,11 @@ exercised, but it is generated locally: unit tests never touch the network.
 
 from __future__ import annotations
 
+import importlib.util
 import logging
 from collections.abc import Callable
 from pathlib import Path
+from types import ModuleType
 from typing import Any
 
 import pandas as pd
@@ -19,6 +21,16 @@ import yaml
 from cgan_polymer.utils.config import Config, load_config
 
 CONFIGS_DIR = Path(__file__).resolve().parent.parent / "configs"
+SCRIPTS_DIR = CONFIGS_DIR.parent / "scripts"
+
+
+def load_script(name: str) -> ModuleType:
+    """Import ``scripts/<name>.py`` as a module (scripts are not part of the package)."""
+    spec = importlib.util.spec_from_file_location(f"{name}_script", SCRIPTS_DIR / f"{name}.py")
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
 
 RAW_SMILES = "SMILES (Atoms Ce and Th are placeholders for head and tail information, respectively)"
 RAW_TG = "Experiment Tg (K)"

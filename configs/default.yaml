@@ -1,7 +1,8 @@
-# Top-level config: include the four below (via your loader's merge logic)
+# Top-level config: compose the sections below (via your loader's merge logic)
 defaults:
   - data
   - model
   - train
   - eval
+  - registry
 # Loader responsibility: assert model.cond_dim == len(data.property_columns).

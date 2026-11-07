@@ -22,8 +22,8 @@ from typing import Any
 
 import yaml
 
-# Sections every resolved config must contain. ``eval`` (configs/eval.yaml) is composed by
-# ``default.yaml`` too but is optional here: only the evaluation code reads it.
+# Sections every resolved config must contain. ``eval`` and ``registry`` are composed by
+# ``default.yaml`` too but are optional here: only the code that uses them reads them.
 _KNOWN_SECTIONS: tuple[str, ...] = ("data", "model", "train")
 
 
@@ -199,3 +199,34 @@ def load_config(path: str | Path) -> Config:
     cfg = Config(_resolve_raw(path))
     _validate(cfg)
     return cfg
+
+
+def apply_overrides(cfg: Config, overrides: list[str] | None) -> Config:
+    """Return ``cfg`` with command-line ``KEY=VALUE`` overrides applied (``cfg`` is unchanged).
+
+    Keys are dotted paths (``train.seed=3``); values are parsed as YAML, so ``3`` is an int,
+    ``null`` is None and ``[1, 2]`` is a list. Only keys that already exist can be set, so a
+    typo fails loudly instead of being silently ignored. The result is re-validated.
+
+    Raises:
+        ValueError: A malformed override, an unknown key, or an invalid resulting config.
+    """
+    if not overrides:
+        return cfg
+    data = cfg.to_dict()
+    for item in overrides:
+        key, sep, raw = item.partition("=")
+        parts = key.strip().split(".")
+        if not sep or not all(parts):
+            raise ValueError(f"Override must look like 'section.key=value', got '{item}'.")
+        node: Any = data
+        for depth, part in enumerate(parts):
+            if not isinstance(node, dict) or part not in node:
+                known = ".".join(parts[:depth]) or "<top level>"
+                raise ValueError(f"Unknown config key '{key}' ('{part}' is not under {known}).")
+            if depth < len(parts) - 1:
+                node = node[part]
+        node[parts[-1]] = yaml.safe_load(raw)
+    result = Config(data)
+    _validate(result)
+    return result

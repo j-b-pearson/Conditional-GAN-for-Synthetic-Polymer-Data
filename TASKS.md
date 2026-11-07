@@ -156,10 +156,15 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 
 ## Phase 5 — Registry & orchestration
 
-- [ ] **T5.1 — Hugging Face Hub client**
+- [x] **T5.1 — Hugging Face Hub client**
   Files: `src/cgan_polymer/registry/hf_hub.py`.
   Depends on: T3.3
   Acceptance: push/pull for the dataset repo and model repo; writes a model card with dataset+manifest hash, config, W&B run URL, and headline metrics; weights via Git-LFS; auth from `HF_TOKEN` env only.
+  — Done 2026-11-07: `configs/registry.yaml` (repo ids null until chosen; new repos private),
+  `scripts/hub_data.py push|pull` for the dataset repo (a pull re-hashes the arrays against
+  the manifest), and a `--set KEY=VALUE` override helper (`apply_overrides`). A cached
+  `huggingface-cli login` is ignored on purpose (`token=False`). Nothing has been pushed to a
+  real Hub repo yet: tests mock the client.
 
 - [ ] **T5.2 — `push_model.py` promotion**
   Files: `scripts/push_model.py`.

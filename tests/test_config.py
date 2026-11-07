@@ -12,7 +12,7 @@ from pathlib import Path
 import pytest
 import yaml
 
-from cgan_polymer.utils.config import Config, load_config
+from cgan_polymer.utils.config import Config, apply_overrides, load_config
 
 # Repo root -> configs/ ships the real, composed config used by the pipeline.
 _CONFIGS_DIR = Path(__file__).resolve().parent.parent / "configs"
@@ -166,3 +166,23 @@ def test_merge_config_deep_merges_without_mutating_the_base() -> None:
     assert merged.regressor.name == "rf"  # untouched keys survive
     assert merged.regressor.params.n_estimators == 100
     assert base.regressor.params.n_estimators == 300
+
+
+def test_apply_overrides_parses_yaml_values_and_leaves_the_original_alone() -> None:
+    cfg = load_config(_CONFIGS_DIR / "default.yaml")
+
+    out = apply_overrides(cfg, ["train.seed=3", "registry.model_repo=o/m", "train.amp=false"])
+
+    assert (out.train.seed, out.registry.model_repo, out.train.amp) == (3, "o/m", False)
+    assert cfg.train.seed == 42
+    assert apply_overrides(cfg, []) is cfg
+
+
+@pytest.mark.parametrize(
+    ("override", "match"),
+    [("train.sede=3", "Unknown config key"), ("train.seed", "section.key=value"),
+     ("model.cond_dim=3", "cond_dim"), ("train.seed.x=1", "Unknown config key")],
+)  # fmt: skip
+def test_apply_overrides_rejects_typos_and_invalid_configs(override: str, match: str) -> None:
+    with pytest.raises(ValueError, match=match):
+        apply_overrides(load_config(_CONFIGS_DIR / "default.yaml"), [override])

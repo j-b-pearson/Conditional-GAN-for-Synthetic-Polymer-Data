@@ -1,0 +1,12 @@
+registry:
+  # Hugging Face Hub repos (MLOPS.md §5.4). Repo ids are "<hf-user-or-org>/<name>"; they stay
+  # null until the maintainer picks them. Every script also takes --repo to override.
+  dataset_repo: null                 # processed fingerprints + scaler + manifest
+  model_repo: null                   # promoted checkpoint + serving bundle + model card
+  space_repo: null                   # demo Space (T6.2)
+  private: true                      # new repos are created private; making one public is a human step
+  revision: null                     # pull a pinned revision (commit sha / tag); null = latest
+  bundle_dir: "artifacts/bundle"     # local staging dir for a model promotion (T5.2)
+  card:                              # model card front matter
+    license: null                    # SPDX id; null until the repo has a LICENSE
+    tags: ["pytorch", "gan", "wgan-gp", "polymers", "cheminformatics", "morgan-fingerprints"]
