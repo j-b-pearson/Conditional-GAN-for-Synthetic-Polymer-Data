@@ -4,6 +4,8 @@ Usage::
 
     python scripts/train.py --config configs/default.yaml   # == `make train`
     python scripts/train.py --config configs/default.yaml --wandb-mode disabled --device cpu
+    python scripts/train.py --config configs/default.yaml --set train.seed=3 \\
+        --set train.checkpoint.dir=artifacts/seeds/s3/checkpoints    # one-off overrides
 
 Requires ``make data`` first. Seeds everything, logs the resolved config (secrets scrubbed)
 plus provenance (dataset manifest hash, git commit, package version) to W&B, and writes
@@ -22,7 +24,7 @@ from typing import Any
 from cgan_polymer.evaluation.suite import EvalData, make_selection_eval_fn
 from cgan_polymer.training.callbacks import CheckpointCallback
 from cgan_polymer.training.trainer import Trainer
-from cgan_polymer.utils.config import load_config
+from cgan_polymer.utils.config import apply_overrides, load_config
 from cgan_polymer.utils.logging import get_logger, init_wandb
 from cgan_polymer.utils.provenance import provenance
 from cgan_polymer.utils.seed import seed_everything
@@ -38,9 +40,17 @@ def main(argv: list[str] | None = None, wandb_module: Any = None) -> int:
     parser.add_argument(
         "--wandb-mode", choices=WANDB_MODES, default=None, help="Overrides train.log.wandb_mode."
     )
+    parser.add_argument(
+        "--set",
+        dest="overrides",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Override a config value, e.g. --set train.seed=3 (repeatable).",
+    )
     args = parser.parse_args(argv)
 
-    cfg = load_config(args.config)
+    cfg = apply_overrides(load_config(args.config), args.overrides)
     seed_everything(cfg.train.seed)
     logger = get_logger("cgan_polymer")
 

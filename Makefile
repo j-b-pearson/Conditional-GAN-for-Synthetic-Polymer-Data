@@ -1,4 +1,4 @@
-.PHONY: setup lint format test data train eval generate app clean
+.PHONY: setup lint format test data train eval generate app push-data pull-data push-model clean
 
 setup:
 	pip install -e ".[dev,app]"
@@ -29,6 +29,15 @@ generate:
 
 app:
 	python app/app.py
+
+push-data:
+	python scripts/hub_data.py push --config configs/default.yaml
+
+pull-data:
+	python scripts/hub_data.py pull --config configs/default.yaml
+
+push-model:
+	python scripts/push_model.py --config configs/default.yaml --report artifacts/eval/report.json
 
 clean:
 	rm -rf .pytest_cache **/__pycache__

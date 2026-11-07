@@ -31,7 +31,7 @@ from cgan_polymer.evaluation.suite import REPORT_SPLIT, EvalData, evaluate_gener
 from cgan_polymer.evaluation.visualize import log_figure
 from cgan_polymer.models.generator import Generator
 from cgan_polymer.training.callbacks import load_checkpoint
-from cgan_polymer.utils.config import load_config
+from cgan_polymer.utils.config import apply_overrides, load_config
 from cgan_polymer.utils.logging import get_logger, init_wandb
 from cgan_polymer.utils.provenance import provenance
 from cgan_polymer.utils.seed import seed_everything
@@ -96,9 +96,17 @@ def main(argv: list[str] | None = None, wandb_module: Any = None) -> int:
         "--wandb-mode", choices=WANDB_MODES, default=None, help="Overrides train.log.wandb_mode."
     )
     parser.add_argument("--out", default=None, help="Report directory (default eval.report_dir).")
+    parser.add_argument(
+        "--set",
+        dest="overrides",
+        action="append",
+        default=[],
+        metavar="KEY=VALUE",
+        help="Override a config value, e.g. --set train.seed=3 (repeatable).",
+    )
     args = parser.parse_args(argv)
 
-    cfg = load_config(args.config)
+    cfg = apply_overrides(load_config(args.config), args.overrides)
     seed_everything(cfg.eval.seed)
     logger = get_logger("cgan_polymer")
     device = _resolve_device(args.device)

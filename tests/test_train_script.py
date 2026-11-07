@@ -104,3 +104,17 @@ def test_missing_processed_data_fails_before_wandb(make_config, tmp_path: Path) 
             wandb_module=wandb,
         )
     wandb.init.assert_not_called()
+
+
+def test_set_overrides_reach_the_run_and_the_checkpoint(tiny_config_path: Path, tmp_path) -> None:
+    """--set changes the resolved config that is trained, logged and snapshotted."""
+    wandb = _fake_wandb()
+    out = (tmp_path / "seed7").as_posix()
+    argv = ["--config", str(tiny_config_path), "--device", "cpu", "--wandb-mode", "disabled",
+            "--set", "train.seed=7", "--set", f"train.checkpoint.dir={out}"]  # fmt: skip
+
+    _load_script().main(argv, wandb_module=wandb)
+
+    assert wandb.init.call_args.kwargs["config"]["train"]["seed"] == 7
+    ckpt = load_checkpoint(Path(out) / checkpoint_filename(TINY_TRAINING["train"]["epochs"]))
+    assert ckpt["config"]["train"]["seed"] == 7

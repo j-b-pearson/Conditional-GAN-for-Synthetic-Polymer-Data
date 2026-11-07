@@ -178,10 +178,15 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   must match the checkpoint epoch. `--dry-run` stages offline; a dry run of the production
   best.pt gives a 75 MB bundle. No real upload has been made.
 
-- [ ] **T5.3 — Kaggle training notebook**
+- [x] **T5.3 — Kaggle training notebook**
   Files: `notebooks/kaggle_train.ipynb`.
   Depends on: T3.4, T5.1
   Acceptance: thin entrypoint — installs package, authenticates via Kaggle Secrets, pulls processed data from HF, runs `train.py`, promotes best; no business logic in cells.
+  — Done 2026-11-07: clone at `REF` → `pip install -e .` → secrets → `hub_data.py pull` →
+  `train.py` → `evaluate.py` → `push_model.py`, with run-specific values passed as
+  `--set KEY=VALUE` (now on train.py and evaluate.py too). `tests/test_notebooks.py` checks
+  that cells hold no logic, outputs or secrets. **Not run on Kaggle yet**: it needs the HF
+  repos chosen and the Kaggle secrets added (a human step).
 
 ---
 
