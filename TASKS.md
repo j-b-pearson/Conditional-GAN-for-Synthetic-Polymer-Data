@@ -332,8 +332,18 @@ agent should be able to resume from this file alone.
 - **Choices:** made 2026-11-07. License MIT (matches the dataset). HF repo names
   `<hf-user>/cgan-polymer-fingerprints` (dataset), `<hf-user>/cgan-polymer-wgan-gp`
   (model) and `<hf-user>/cgan-polymer-demo` (Space), all created private. The maintainer
-  checks the private Space before making anything public. The ids go into
-  `configs/registry.yaml` once the HF username is known from the token.
+  checks the private Space before making anything public. The HF user is `jopearso`; the ids
+  are in `configs/registry.yaml`.
+- **Hub uploads (2026-11-10):** the dataset is pushed to the private
+  `jopearso/cgan-polymer-fingerprints`; a pull into a clean folder reproduced hash
+  `34c749532497`. The local production checkpoint (epoch 900, with its test-split report) is
+  promoted to the private `jopearso/cgan-polymer-wgan-gp`; the app loaded it from the Hub and
+  generated. The model came from the local training run, not from Kaggle: the Kaggle notebook
+  has not been run.
+- **Space blocked (2026-11-10):** creating `jopearso/cgan-polymer-demo` failed with HTTP 402.
+  Hugging Face now requires a PRO subscription for Docker and Gradio Spaces on the free
+  `cpu-basic` hardware; only static Spaces are free. This contradicts INFRASTRUCTURE.md's
+  free-tier assumption and needs a maintainer decision.
 - **Data and training:** `make push-data`, then run `notebooks/kaggle_train.ipynb` on
   Kaggle with secrets.
 - **Deployment setup:** create the `huggingface-space` GitHub environment with a required

@@ -435,11 +435,11 @@ eval:
 
 ```yaml
 registry:
-  # Hugging Face Hub repos (MLOPS.md §5.4). Repo ids are "<hf-user-or-org>/<name>"; they stay
-  # null until the maintainer picks them. Every script also takes --repo to override.
-  dataset_repo: null                 # processed fingerprints + scaler + manifest
-  model_repo: null                   # promoted checkpoint + serving bundle + model card
-  space_repo: null                   # demo Space (T6.2)
+  # Hugging Face Hub repos (MLOPS.md §5.4), "<hf-user-or-org>/<name>". Chosen 2026-11-07
+  # (TASKS.md); all created private. Every script also takes --repo to override.
+  dataset_repo: "jopearso/cgan-polymer-fingerprints"  # processed fingerprints + scaler + manifest
+  model_repo: "jopearso/cgan-polymer-wgan-gp"  # promoted checkpoint + serving bundle + model card
+  space_repo: "jopearso/cgan-polymer-demo"  # demo Space (T6.2)
   private: true                      # new repos are created private; making one public is a human step
   revision: null                     # pull a pinned revision (commit sha / tag); null = latest
   bundle_dir: "artifacts/bundle"     # local staging dir for a model promotion (T5.2)
