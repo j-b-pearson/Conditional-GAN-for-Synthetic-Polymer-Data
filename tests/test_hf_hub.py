@@ -65,7 +65,7 @@ def test_token_comes_from_the_environment_only(monkeypatch) -> None:
 
 
 def test_resolve_repo_prefers_override_and_rejects_missing_or_malformed(make_config) -> None:
-    cfg = make_config({"registry": {"model_repo": "owner/model"}})
+    cfg = make_config({"registry": {"model_repo": "owner/model", "dataset_repo": None}})
 
     assert resolve_repo(cfg, "model") == "owner/model"
     assert resolve_repo(cfg, "model", "other/name") == "other/name"
@@ -218,7 +218,16 @@ def test_hub_data_script_pushes_and_pulls(processed, tmp_path, token) -> None:
 
 def test_hub_data_script_fails_without_a_repo(processed, tmp_path) -> None:
     with pytest.raises(ValueError, match="registry.dataset_repo"):
-        hub_data.main(["pull", "--config", str(tmp_path / "test_config.yaml")], api=MagicMock())
+        hub_data.main(
+            [
+                "pull",
+                "--config",
+                str(tmp_path / "test_config.yaml"),
+                "--set",
+                "registry.dataset_repo=null",
+            ],
+            api=MagicMock(),
+        )
 
 
 def test_hub_module_never_logs_the_token(processed, token, caplog) -> None:

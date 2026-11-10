@@ -12,6 +12,7 @@ import pytest
 from matplotlib.figure import Figure
 
 from cgan_polymer.inference import ServingModel
+from cgan_polymer.utils.config import apply_overrides
 
 _APP = Path(__file__).resolve().parent.parent / "app" / "app.py"
 TOKEN = "hf_test_token_not_real"
@@ -80,6 +81,7 @@ def test_hub_source_pulls_the_model_repo_from_env(bundle_dir, trained_run, tmp_p
 
 def test_unknown_source_and_missing_repo_fail(trained_run, tmp_path, monkeypatch) -> None:
     _, _, cfg = trained_run
+    cfg = apply_overrides(cfg, ["registry.model_repo=null"])
     monkeypatch.delenv("CGAN_MODEL_REPO", raising=False)
 
     with pytest.raises(ValueError, match="app.source"):

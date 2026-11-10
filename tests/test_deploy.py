@@ -76,7 +76,7 @@ def test_deploy_pushes_a_private_docker_space_points_it_at_the_model_and_restart
 
 
 def test_deploy_without_repos_or_token_fails_before_uploading(make_config, tmp_path, monkeypatch):
-    make_config()
+    make_config({"registry": {"space_repo": None, "model_repo": None}})
     api = MagicMock()
     argv = ["--config", str(tmp_path / "test_config.yaml"), "--staging", str(tmp_path / "s")]
     monkeypatch.delenv("HF_TOKEN", raising=False)
