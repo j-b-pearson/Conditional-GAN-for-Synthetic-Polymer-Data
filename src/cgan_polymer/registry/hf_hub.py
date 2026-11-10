@@ -6,7 +6,7 @@ Two repos, both named in ``configs/registry.yaml``:
   ``data.processed_dir`` (fingerprints, scaled and raw conditions, scaler, split indices,
   manifest). A pull re-hashes the arrays and refuses a copy that does not match its manifest.
 - **model repo**: a promoted serving bundle (checkpoint, scaler, oracles, reference set,
-  ``metrics.json``) with a model card as ``README.md``. ``.pt`` / ``.joblib`` / ``.npz`` files
+  ``metrics.json``) with a model card as ``README.md``. ``.pt`` / ``.npz`` / ``.npy`` files
   are stored by the Hub's large-file backend (Git-LFS / Xet), never in the GitHub repo.
 
 Authentication comes from the ``HF_TOKEN`` environment variable only: a cached
@@ -37,7 +37,7 @@ METRICS_FILENAME = "metrics.json"
 CARD_FILENAME = "README.md"
 
 # The processed-data contract (DATA.md §3.6); nothing else in processed_dir is uploaded.
-DATASET_PATTERNS = ["*.npy", "*.joblib", "*.json"]
+DATASET_PATTERNS = ["*.npy", "*.json"]
 
 
 def hf_token(required: bool) -> str | bool:
@@ -371,7 +371,7 @@ real training set for property regression.
 | File | Contents |
 |---|---|
 | `checkpoint.pt` | Generator, critic, optimizer states and the config snapshot |
-| `condition_scaler.joblib` | The exact conditioning scaler used in training (never re-fit) |
+| `condition_scaler.json` | The exact conditioning scaler used in training (never re-fit) |
 | `featurization_manifest.json` | Fingerprint settings, data hashes and counts |
 | `oracles.pt` | Frozen per-property oracles used for diagnostics |
 | `reference.npz` | Bit-packed training fingerprints and their properties |

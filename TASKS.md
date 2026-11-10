@@ -58,7 +58,7 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
 - [x] **T1.4 — Preprocess: scale + split + manifest**
   Files: `src/cgan_polymer/data/preprocess.py`.
   Depends on: T1.3
-  Acceptance: fits the scaler on **train only**, persists it (`condition_scaler.joblib`), writes stratified split indices and `featurization_manifest.json`; logs and thresholds the invalid-SMILES fraction.
+  Acceptance: fits the scaler on **train only**, persists it (`condition_scaler.json`; a `.joblib` pickle until 2026-11-10), writes stratified split indices and `featurization_manifest.json`; logs and thresholds the invalid-SMILES fraction.
 
 - [x] **T1.5 — Torch dataset & loaders**
   Files: `src/cgan_polymer/data/dataset.py`, `tests/test_dataset.py`.

@@ -159,7 +159,6 @@ dependencies = [
   "huggingface_hub",
   "datasets",
   "pyyaml",
-  "joblib",
   "umap-learn",
   "matplotlib",
   "tqdm",

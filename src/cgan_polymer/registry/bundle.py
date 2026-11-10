@@ -6,7 +6,7 @@ A bundle is what ``scripts/push_model.py`` uploads to the model repo and what th
 ==============================  ===========================================================
 ``checkpoint.pt``               the full training checkpoint (generator, critic, optimizers,
                                 config snapshot, provenance)
-``condition_scaler.joblib``     the exact scaler fitted in training (never re-fit)
+``condition_scaler.json``       the exact scaler fitted in training (never re-fit; JSON)
 ``featurization_manifest.json`` fingerprint settings and data hashes
 ``oracles.pt``                  frozen per-property oracles (state dicts), for diagnostics
 ``reference.npz``               bit-packed real train fingerprints ``[N, fp_dim / 8]`` and

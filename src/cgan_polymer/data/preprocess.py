@@ -11,7 +11,8 @@ DATA.md §3.6. Every row that is dropped is counted in ``featurization_manifest.
 Splits are stratified on quantile bins of ``data.splits.stratify_by``. The conditioning
 scaler is fit on the **training split only** and persisted with the property columns it was
 fit on, so :func:`load_scaler` can refuse a mismatched scaler instead of silently corrupting
-the conditioning (CLAUDE.md §3).
+the conditioning (CLAUDE.md §3). It is saved as JSON (its fitted parameters), not as a
+pickle: the scaler is pulled from the Hugging Face Hub, and loading a pickle can run code.
 """
 
 from __future__ import annotations
@@ -22,7 +23,6 @@ import logging
 from pathlib import Path
 from typing import Any
 
-import joblib
 import numpy as np
 import pandas as pd
 import rdkit
@@ -35,11 +35,16 @@ from cgan_polymer.data.featurize import featurize_smiles
 logger = logging.getLogger(__name__)
 
 SPLITS: tuple[str, ...] = ("train", "val", "test")
-SCALER_FILENAME = "condition_scaler.joblib"
+SCALER_FILENAME = "condition_scaler.json"
 SPLIT_INDICES_FILENAME = "split_indices.json"
 MANIFEST_FILENAME = "featurization_manifest.json"
 
 Scaler = MinMaxScaler | StandardScaler
+# Fitted sklearn attributes that fully determine each scaler's transform, by data.scaler kind.
+_SCALER_ATTRS: dict[str, tuple[str, ...]] = {
+    "minmax": ("min_", "scale_", "data_min_", "data_max_", "data_range_"),
+    "standard": ("mean_", "scale_", "var_"),
+}
 
 
 def make_scaler(data_cfg: Any) -> Scaler:
@@ -60,9 +65,33 @@ def make_scaler(data_cfg: Any) -> Scaler:
     raise ValueError(f"Unsupported data.scaler '{kind}' (minmax|standard).")
 
 
+def _as_list(value: Any) -> Any:
+    return None if value is None else np.asarray(value).tolist()
+
+
 def save_scaler(scaler: Scaler, path: str | Path, property_columns: list[str]) -> None:
-    """Persist a fitted scaler together with the property columns it was fit on."""
-    joblib.dump({"scaler": scaler, "property_columns": list(property_columns)}, path)
+    """Persist a fitted scaler as JSON: its kind, settings, fitted parameters and columns.
+
+    JSON floats round-trip exactly, so :func:`load_scaler` rebuilds a scaler whose transform
+    is bit-identical to this one.
+
+    Raises:
+        TypeError: ``scaler`` is not a ``MinMaxScaler`` or ``StandardScaler``.
+    """
+    if isinstance(scaler, MinMaxScaler):
+        kind, settings = "minmax", {"feature_range": list(scaler.feature_range)}
+    elif isinstance(scaler, StandardScaler):
+        kind, settings = "standard", {"with_mean": scaler.with_mean, "with_std": scaler.with_std}
+    else:
+        raise TypeError(f"Cannot persist a {type(scaler).__name__} (minmax|standard).")
+    payload = {
+        "kind": kind,
+        "property_columns": list(property_columns),
+        **settings,
+        "n_samples_seen": _as_list(scaler.n_samples_seen_),
+        **{attr: _as_list(getattr(scaler, attr)) for attr in _SCALER_ATTRS[kind]},
+    }
+    Path(path).write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
 def load_scaler(path: str | Path, property_columns: list[str]) -> Scaler:
@@ -72,7 +101,7 @@ def load_scaler(path: str | Path, property_columns: list[str]) -> Scaler:
     the only sanctioned way to obtain it.
 
     Args:
-        path: Path to ``condition_scaler.joblib``.
+        path: Path to ``condition_scaler.json`` (written by :func:`save_scaler`).
         property_columns: The columns the caller will transform (``data.property_columns``).
 
     Returns:
@@ -80,19 +109,33 @@ def load_scaler(path: str | Path, property_columns: list[str]) -> Scaler:
 
     Raises:
         FileNotFoundError: No scaler at ``path``.
-        ValueError: The scaler was fit on different columns or a different ``d_c``.
+        ValueError: The scaler was fit on different columns or a different ``d_c``, or the
+            file is not a scaler written by :func:`save_scaler`.
     """
     path = Path(path)
     if not path.is_file():
         raise FileNotFoundError(f"Conditioning scaler not found: {path} (run `make data`).")
-    bundle = joblib.load(path)
-    fitted_columns = bundle["property_columns"]
-    scaler = bundle["scaler"]
-    if list(fitted_columns) != list(property_columns):
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    fitted_columns = payload.get("property_columns")
+    if fitted_columns != list(property_columns):
         raise ValueError(
             f"Scaler mismatch: {path} was fit on {fitted_columns}, but the config asks for "
             f"{list(property_columns)}. Re-run `make data`; never re-fit at generation time."
         )
+    kind = payload.get("kind")
+    if kind == "minmax":
+        scaler: Scaler = MinMaxScaler(feature_range=tuple(payload["feature_range"]))
+    elif kind == "standard":
+        scaler = StandardScaler(with_mean=payload["with_mean"], with_std=payload["with_std"])
+    else:
+        raise ValueError(f"{path} has unknown scaler kind {kind!r} (minmax|standard).")
+    for attr in _SCALER_ATTRS[kind]:
+        value = payload[attr]
+        setattr(scaler, attr, None if value is None else np.asarray(value, dtype=np.float64))
+    seen = payload["n_samples_seen"]
+    scaler.n_samples_seen_ = np.asarray(seen) if isinstance(seen, list) else seen
+    fitted = scaler.scale_ if scaler.scale_ is not None else getattr(scaler, "mean_", None)
+    scaler.n_features_in_ = len(property_columns) if fitted is None else len(fitted)
     if scaler.n_features_in_ != len(property_columns):
         raise ValueError(
             f"Scaler mismatch: fit on {scaler.n_features_in_} features, expected "
@@ -190,7 +233,7 @@ def build_processed(cfg: Any) -> dict[str, Any]:
 
     Writes ``X_{split}.npy`` (float32 ``[N, n_bits]``), ``y_{split}.npy`` (scaled float32
     ``[N, d_c]``), ``y_raw_{split}.npy`` (float64 ``[N, d_c]``, real units),
-    ``condition_scaler.joblib``, ``split_indices.json``, and ``featurization_manifest.json``.
+    ``condition_scaler.json``, ``split_indices.json``, and ``featurization_manifest.json``.
     Deterministic given the config (no timestamps), so reruns are byte-identical.
 
     Args:

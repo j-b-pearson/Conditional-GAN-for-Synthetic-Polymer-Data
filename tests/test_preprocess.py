@@ -7,6 +7,7 @@ from pathlib import Path
 
 import numpy as np
 import pytest
+from sklearn.preprocessing import MinMaxScaler, StandardScaler
 
 from cgan_polymer.data.preprocess import (
     MANIFEST_FILENAME,
@@ -14,6 +15,7 @@ from cgan_polymer.data.preprocess import (
     SPLIT_INDICES_FILENAME,
     build_processed,
     load_scaler,
+    save_scaler,
 )
 from conftest import RAW_DENSITY, RAW_SMILES, RAW_TG, fixture_smiles, write_raw_csv
 
@@ -155,6 +157,20 @@ def test_invalid_fraction_above_threshold_aborts(make_config, tmp_path: Path) ->
         build_processed(cfg)
 
 
+def test_blank_smiles_are_counted_as_missing_not_invalid(make_config, tmp_path: Path) -> None:
+    """An empty SMILES cell is a missing value; it must not become the text "nan"."""
+    blank = [_bad_row(""), {RAW_SMILES: None, RAW_TG: 310.0, RAW_DENSITY: 1.1}]
+    cfg = make_config({"data": {"raw_path": str(write_raw_csv(tmp_path / "blank.csv", blank))}})
+
+    manifest = build_processed(cfg)
+
+    counts = manifest["counts"]
+    assert counts["missing_values"] == 2
+    assert counts["invalid_smiles"] == 0
+    assert counts["duplicate_smiles_rows"] == 0
+    assert counts["final"] == N_FIXTURE
+
+
 def test_manifest_records_policy_source_and_hashes(make_config) -> None:
     """The manifest makes the dataset self-describing (DATA.md §3.6)."""
     cfg = make_config()
@@ -178,4 +194,30 @@ def test_load_scaler_rejects_mismatched_columns(make_config) -> None:
     with pytest.raises(ValueError, match="Scaler mismatch"):
         load_scaler(path, ["density", "Tg"])
     with pytest.raises(FileNotFoundError):
-        load_scaler(path.with_name("missing.joblib"), ["Tg", "density"])
+        load_scaler(path.with_name("missing.json"), ["Tg", "density"])
+
+
+@pytest.mark.parametrize(
+    "scaler",
+    [MinMaxScaler((-1, 1)), StandardScaler(), StandardScaler(with_std=False)],
+    ids=["minmax", "standard", "standard_no_std"],
+)
+def test_scaler_is_saved_as_json_and_reloads_bit_identical(scaler, tmp_path: Path) -> None:
+    """The scaler file is plain JSON (no pickle) and its transform survives exactly."""
+    x = np.random.default_rng(0).uniform([100, 0.8], [700, 2.0], (40, 2))
+    scaler.fit(x)
+    path = tmp_path / SCALER_FILENAME
+    save_scaler(scaler, path, ["Tg", "density"])
+
+    assert json.loads(path.read_text(encoding="utf-8"))["property_columns"] == ["Tg", "density"]
+    back = load_scaler(path, ["Tg", "density"])
+    new = np.random.default_rng(1).uniform([100, 0.8], [700, 2.0], (10, 2))
+    np.testing.assert_array_equal(back.transform(new), scaler.transform(new))
+    np.testing.assert_array_equal(back.inverse_transform(new), scaler.inverse_transform(new))
+
+
+def test_load_scaler_refuses_unknown_kinds(tmp_path: Path) -> None:
+    path = tmp_path / SCALER_FILENAME
+    path.write_text(json.dumps({"kind": "pickle", "property_columns": ["Tg"]}), encoding="utf-8")
+    with pytest.raises(ValueError, match="unknown scaler kind"):
+        load_scaler(path, ["Tg"])

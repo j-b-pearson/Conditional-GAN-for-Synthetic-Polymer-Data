@@ -76,9 +76,10 @@ def normalize_attachment_tokens(smiles: pd.Series, tokens: list[str]) -> pd.Seri
         tokens: Literal substrings marking attachment points in this source.
 
     Returns:
-        A new Series of SMILES with every token replaced by ``*``.
+        A new Series of SMILES with every token replaced by ``*``. Missing cells stay missing
+        (``pd.NA``), so cleaning counts them as missing values, not as invalid SMILES.
     """
-    normalized = smiles.astype(str)
+    normalized = smiles.astype("string")
     for token in tokens:
         normalized = normalized.str.replace(token, ATTACHMENT_ATOM, regex=False)
     return normalized

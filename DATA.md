@@ -110,7 +110,9 @@ generation and evaluation apply the identical transform (and its inverse).
 
 **Rules:**
 - Fit the scaler on the **training split only**; transform val/test with it.
-- Persist to `data/processed/condition_scaler.joblib` (or equivalent) as a versioned artifact.
+- Persist to `data/processed/condition_scaler.json` as a versioned artifact: the scaler's
+  kind, settings and fitted parameters as JSON. Not a pickle: the file is pulled from the
+  Hugging Face Hub, and loading a pickle can run code (changed 2026-11-10).
 - Provide `inverse_transform` everywhere a human-readable property value is shown (UI, eval
   reports, oracle comparisons).
 - `test_dataset.py` must assert `inverse_transform(transform(x)) ≈ x`.
@@ -139,7 +141,7 @@ generation and evaluation apply the identical transform (and its inverse).
 | `X_train.npy` / `X_val.npy` / `X_test.npy` | Fingerprint matrices `[N, 2048]`, float32. |
 | `y_train.npy` / `y_val.npy` / `y_test.npy` | **Scaled** conditioning matrices `[N, d_c]`. |
 | `y_raw_*.npy` | Unscaled conditioning values (for reporting / inverse checks). |
-| `condition_scaler.joblib` | The fitted scaler. |
+| `condition_scaler.json` | The fitted scaler's parameters (rebuilt exactly on load). |
 | `split_indices.json` | Row indices per split (reproducibility). |
 | `featurization_manifest.json` | Fingerprint params, attachment-point policy, RDKit version, drop count, source hash. |
 
