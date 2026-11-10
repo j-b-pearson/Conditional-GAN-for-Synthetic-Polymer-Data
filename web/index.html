@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Synthetic polymer fingerprints</title>
+    <meta
+      name="description"
+      content="A conditional WGAN-GP generates polymer Morgan fingerprints for a requested glass-transition temperature and density, running entirely in your browser."
+    />
+    <link rel="stylesheet" href="style.css" />
+    <!-- Pinned: the ONNX files are exported at web.onnx_opset (configs/app.yaml). -->
+    <script src="https://cdn.jsdelivr.net/npm/onnxruntime-web@1.24.3/dist/ort.min.js"></script>
+    <script type="module" src="main.js"></script>
+  </head>
+  <body>
+    <header class="hero">
+      <div class="wrap">
+        <p class="eyebrow">Conditional WGAN-GP · PyTorch → ONNX</p>
+        <h1>Synthetic polymer fingerprints on demand</h1>
+        <p class="lede">
+          Pick a glass-transition temperature and a density. A generative model trained on
+          <span data-ref-n>the real</span> polymers produces 2048-bit Morgan fingerprints for them. A frozen property
+          model then reads each fingerprint back, so you can see how closely it matches the
+          request. Everything runs in your browser.
+        </p>
+        <p class="facts" id="facts"></p>
+      </div>
+    </header>
+
+    <main class="wrap">
+      <div class="layout">
+      <section class="card controls" aria-labelledby="request-title">
+        <h2 id="request-title">Request</h2>
+        <form id="request" novalidate>
+          <div id="sliders"></div>
+          <div class="field">
+            <label for="count">Fingerprints <output id="count-out" for="count"></output></label>
+            <input id="count" type="range" min="1" step="1" />
+          </div>
+          <div class="field">
+            <label for="seed">Seed</label>
+            <input id="seed" type="number" min="0" step="1" inputmode="numeric" />
+          </div>
+          <button id="generate" type="submit" disabled>Loading model…</button>
+          <p id="status" class="status" role="status" aria-live="polite"></p>
+        </form>
+        <p class="note">
+          Each slider stops at the edge of that property's range in the training data. The
+          model has never seen conditions outside it.
+        </p>
+      </section>
+
+      <section class="results" aria-labelledby="results-title">
+        <h2 id="results-title" class="visually-hidden">Results</h2>
+        <div class="card">
+          <h3>Requested vs recovered</h3>
+          <div id="summary" class="table-wrap"></div>
+          <p id="collapse" class="warning" hidden>
+            These samples look collapsed: too many are empty, duplicated or near-identical
+            (EVALUATION.md, Tier 2).
+          </p>
+        </div>
+        <div class="card">
+          <h3>Recovered property per sample</h3>
+          <div id="histograms" class="histograms"></div>
+        </div>
+        <div class="card">
+          <h3>Bit statistics against the real training set</h3>
+          <div id="bitstats" class="table-wrap"></div>
+        </div>
+        <div class="card">
+          <h3>Where the samples land</h3>
+          <p class="caption" id="scatter-caption"></p>
+          <div id="scatter"></div>
+          <div id="legend" class="legend"></div>
+        </div>
+        <div class="card downloads">
+          <h3>Download the samples</h3>
+          <p class="caption">
+            NumPy arrays: the continuous generator output (what a downstream model should
+            consume) and the fingerprints binarized at 0.5.
+          </p>
+          <div class="buttons">
+            <button id="dl-continuous" type="button" class="secondary" disabled>
+              Continuous (.npy, float32)
+            </button>
+            <button id="dl-bits" type="button" class="secondary" disabled>Bits (.npy, uint8)</button>
+          </div>
+        </div>
+      </section>
+      </div>
+
+      <section class="card about" aria-labelledby="about-title">
+        <h2 id="about-title">About the model</h2>
+        <div class="about-grid">
+          <div>
+            <h3>How it works</h3>
+            <ul>
+              <li>
+                <strong>Generator:</strong> an MLP takes 128 noise values plus the two scaled
+                targets and outputs 2048 values in (0, 1). It was trained adversarially
+                against a critic with a gradient penalty (WGAN-GP).
+              </li>
+              <li>
+                <strong>Conditioning:</strong> your targets go through the exact min-max scaler
+                fitted at training time and shipped with the model. It is never re-fitted.
+              </li>
+              <li>
+                <strong>Recovered properties:</strong> separate MLPs trained only on real
+                polymers predict Tg and density from each sample. They have their own error
+                and are a check, not ground truth.
+              </li>
+              <li>
+                <strong>In the browser:</strong> the PyTorch models are exported to ONNX and run
+                with ONNX Runtime Web. The export is checked against PyTorch to within 10⁻⁴.
+              </li>
+            </ul>
+          </div>
+          <div>
+            <h3>Held-out results</h3>
+            <div id="headline" class="table-wrap"></div>
+            <p class="caption">
+              Scored once on 32 real test polymers the model never saw. The "lift" is how
+              much the Tg error of a random-forest regressor drops when generated samples are
+              added to its <span data-ref-n>real</span> training rows.
+            </p>
+          </div>
+        </div>
+        <h3>Limits</h3>
+        <ul class="limits">
+          <li>
+            Morgan fingerprints are hashed and cannot be inverted, so no molecule can be drawn
+            from a sample. They are meant to augment small training sets for property models.
+          </li>
+          <li>
+            Generated samples set fewer bits than real polymers (compare the bit statistics
+            above). In the project's evaluation this fails one of the fixed Tier-2 distribution
+            checks.
+          </li>
+          <li>
+            The plot is a PCA of the bits. The project's report uses UMAP, which cannot place
+            new points in a browser.
+          </li>
+          <li>
+            Seeds here use a JavaScript random generator, so seed 0 differs from seed 0 in the
+            Python tools.
+          </li>
+        </ul>
+      </section>
+    </main>
+
+    <footer class="wrap footer">
+      <p>
+        <a id="source-link" href="#">Source code</a> ·
+        <a id="model-link" href="#">Model card</a> · MIT license · Data: Bicerano / HT-MD
+        polymer set
+      </p>
+    </footer>
+  </body>
+</html>

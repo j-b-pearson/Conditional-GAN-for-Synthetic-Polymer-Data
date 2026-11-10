@@ -1,4 +1,4 @@
-.PHONY: setup lint format test data train eval generate app push-data pull-data push-model clean
+.PHONY: setup lint format test data train eval generate app web serve-web deploy-space push-data pull-data push-model clean
 
 setup:
 	pip install -e ".[dev,app]"
@@ -14,6 +14,7 @@ format:
 
 test:
 	pytest -q
+	node --test web/tests/lib.test.mjs
 
 data:
 	python scripts/prepare_data.py --config configs/default.yaml
@@ -29,6 +30,15 @@ generate:
 
 app:
 	python app/app.py
+
+web:
+	python scripts/deploy_space.py --config configs/default.yaml --dry-run
+
+serve-web:
+	python -m http.server 8765 --bind 127.0.0.1 -d artifacts/space
+
+deploy-space:
+	python scripts/deploy_space.py --config configs/default.yaml
 
 push-data:
 	python scripts/hub_data.py push --config configs/default.yaml

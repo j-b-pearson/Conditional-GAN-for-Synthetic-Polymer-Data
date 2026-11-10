@@ -94,6 +94,7 @@ def push_folder(
     private: bool,
     commit_message: str,
     allow_patterns: list[str] | None = None,
+    delete_patterns: list[str] | None = None,
     space_sdk: str | None = None,
     api: Any = None,
 ) -> str:
@@ -106,7 +107,9 @@ def push_folder(
         private: Visibility for a *newly created* repo (an existing repo keeps its own).
         commit_message: Hub commit message.
         allow_patterns: Optional glob filter on the uploaded files.
-        space_sdk: SDK for a newly created Space (e.g. ``"docker"``); Spaces only.
+        delete_patterns: Remote files matching these globs are deleted in the same commit
+            (``["*"]`` makes the repo mirror ``folder``; the Hub keeps ``.gitattributes``).
+        space_sdk: SDK for a newly created Space (e.g. ``"static"``); Spaces only.
         api: Injected ``HfApi``-like client (tests); a real ``HfApi`` when omitted.
 
     Returns:
@@ -122,6 +125,7 @@ def push_folder(
     token = hf_token(required=True)
     client = hub_api(api)
     extra = {"space_sdk": space_sdk} if space_sdk else {}
+    upload_extra = {"delete_patterns": delete_patterns} if delete_patterns else {}
     client.create_repo(
         repo_id, repo_type=repo_type, private=private, exist_ok=True, token=token, **extra
     )
@@ -132,6 +136,7 @@ def push_folder(
         commit_message=commit_message,
         allow_patterns=allow_patterns,
         token=token,
+        **upload_extra,
     )
     url = getattr(info, "commit_url", None) or str(info)
     logger.info("Pushed %s to %s (%s): %s", folder, repo_id, repo_type, url)

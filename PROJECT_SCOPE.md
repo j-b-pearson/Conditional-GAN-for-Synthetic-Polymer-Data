@@ -34,8 +34,9 @@ synthetic fingerprints offers a cheap way to expand and rebalance the training s
    & Biases and checkpointing to the Hugging Face Hub.
 4. **Rigorous evaluation** — a five-tier evaluation hierarchy (§ `docs/EVALUATION.md`)
    culminating in a downstream augmentation experiment that measures real utility.
-5. **Free-tier deployment** — an interactive demo (Gradio/FastAPI on Hugging Face Spaces)
-   that generates synthetic fingerprints for a user-specified target property.
+5. **Free-tier deployment** — an interactive demo on Hugging Face Spaces that generates synthetic
+   fingerprints for a user-specified target property. (As built: a static Space that runs
+   the model in the browser, because Docker/Gradio Spaces now need PRO; MLOPS.md §5.5.)
 6. **Full MLOps loop** — CI (lint + test), training orchestration on Kaggle, a model
    registry, and CD via webhook to the demo app.
 

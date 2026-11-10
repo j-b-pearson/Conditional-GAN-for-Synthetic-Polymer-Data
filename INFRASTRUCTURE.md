@@ -19,7 +19,7 @@ in `docs/MLOPS.md`.
 | **Experiment tracking** | Weights & Biases | ~100 GB storage, unlimited tracking (personal) | Industry standard for visualizing GAN loss curves, gradient norms, and latent-space distributions over epochs. |
 | **Data & model registry** | Hugging Face Hub | Generous for public/standard artifacts; Git-LFS backed | Versioning for preprocessed datasets and PyTorch `.pt` checkpoints. |
 | **CI/CD** | GitHub Actions | ~2,000 minutes/month | Runs linting (Ruff/Black), unit tests (pytest), and deployment triggers. |
-| **API / deployment** | Hugging Face Spaces | ~2 vCPU, ~16 GB RAM (CPU tier) | Seamless Gradio integration for a user-facing dashboard, or a FastAPI endpoint. |
+| **API / deployment** | Hugging Face Spaces | ~2 vCPU, ~16 GB RAM (CPU tier). **Checked 2026-11-10: wrong.** Docker and Gradio Spaces on free hardware now need PRO (HTTP 402); static Spaces are free. | A static Space runs the model in the browser via ONNX Runtime Web (T6.3, MLOPS.md §5.5). |
 
 ---
 
@@ -35,8 +35,9 @@ in `docs/MLOPS.md`.
   the exact data/config used).
 - **GitHub + Actions** — source of truth for code; gate for quality (lint + test on every
   push/PR); trigger for deployment.
-- **Hugging Face Spaces** — hosts the interactive demo; rebuilt via webhook when a new model
-  version is published.
+- **Hugging Face Spaces** — hosts the interactive demo as a **static** Space: the page and
+  the exported ONNX model are served as files and run in the visitor's browser. Rebuilt by
+  the human-approved deploy workflow when a new model version is promoted.
 
 ---
 
@@ -68,8 +69,8 @@ in `docs/MLOPS.md`.
   frequent checkpoints over marathon runs.
 - Store only what you need in W&B and HF; large media (e.g. giant embedding dumps) should be
   down-sampled before logging.
-- Keep the Spaces app on the CPU tier — inference is a forward pass through a small MLP and
-  does not require a GPU.
+- Keep the demo a static Space: inference is a forward pass through a small MLP, which the
+  visitor's browser runs in well under a second, so no Space hardware is needed at all.
 - Watch the GitHub Actions minute budget: keep the CI job lean (lint + fast CPU tests only;
   no training in CI).
 

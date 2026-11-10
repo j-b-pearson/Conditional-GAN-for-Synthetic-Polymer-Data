@@ -66,12 +66,14 @@ full training runs on Kaggle T4 GPUs — see `docs/MLOPS.md`.
 | `make setup` | Editable install + pre-commit hooks |
 | `make lint` | `ruff check` + `black --check` on `src tests scripts` |
 | `make format` | Auto-fix with `ruff --fix` + `black` |
-| `make test` | Run `pytest -q` |
+| `make test` | Run `pytest -q` and the page's `node --test` unit tests |
 | `make data` | Featurize raw data → processed tensors + persisted scaler |
 | `make train` | Train the WGAN-GP (streams to W&B) |
 | `make eval` | Run the full evaluation suite against a checkpoint |
 | `make generate` | Sample synthetic fingerprints for a target property |
 | `make app` | Launch the Gradio demo locally (pulls `registry.model_repo`; `--source local` for a staged bundle) |
+| `make web` / `make serve-web` | Export the model to ONNX and stage the static demo in `artifacts/space` / serve it at `localhost:8765` |
+| `make deploy-space` | Push the staged static demo to the HF Space (a publish step: human-approved in CI) |
 | `make push-data` / `make pull-data` | Push / pull the processed dataset to / from the HF dataset repo |
 | `make push-model` | Promote `best.pt` to the HF model repo, only if it beats the registry best |
 

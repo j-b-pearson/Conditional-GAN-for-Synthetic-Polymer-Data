@@ -98,6 +98,9 @@ Draws on `docs/MLOPS.md §5.5`, `docs/REPO_STRUCTURE.md §7.6`.
   persisted scaler, generates $N$ fingerprints for a chosen target property, and shows
   diagnostics (bit summary, oracle-recovered property, UMAP overlay).
 - Dockerfile + Space; webhook on new model version rebuilds the Space.
+- *As built (T6.3):* the hosted Space is static. The model is exported to ONNX and runs in
+  the browser, because Docker/Gradio Spaces on free hardware now need PRO (MLOPS.md §5.5).
+  The Gradio app and its Dockerfile remain for local use.
 
 **DoD:** the Space is live and generates fingerprints for a user-chosen $T_g$; **a human
 confirms** the public model/Space publish (agents prepare, humans publish).

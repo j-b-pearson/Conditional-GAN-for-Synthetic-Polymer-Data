@@ -13,6 +13,10 @@ and the project measures whether that actually helps a downstream Tg regressor. 
 PyTorch with a free-tier MLOps stack: Weights & Biases, Hugging Face Hub + Spaces, Kaggle
 GPUs and GitHub Actions.
 
+**Demo:** [huggingface.co/spaces/jopearso/cgan-polymer-demo](https://huggingface.co/spaces/jopearso/cgan-polymer-demo).
+The model runs in your browser: it is exported to ONNX and executed with ONNX Runtime Web, so
+the static page needs no server.
+
 **Headline result.** Adding synthetic fingerprints to the 249 real training polymers lowers
 a random-forest Tg regressor's error on the held-out real test split by **+1.24 K RMSE
 (≈ 3 %), 95 % CI [+0.33, +2.15] K**. That is the mean over 4 independently trained
@@ -95,7 +99,9 @@ make eval      # five-tier report -> artifacts/eval/report.json (+ W&B)
 make generate  # 1,000 fingerprints for Tg = 400 K -> artifacts/generated/*.npz
 
 python scripts/push_model.py --config configs/default.yaml --dry-run   # stage the bundle
-python app/app.py --source local --bundle-dir artifacts/bundle          # demo at :7860
+python app/app.py --source local --bundle-dir artifacts/bundle          # Gradio demo at :7860
+python scripts/deploy_space.py --config configs/default.yaml --source local --dry-run
+make serve-web                                                          # static demo at :8765
 ```
 
 Every entrypoint takes `--set KEY=VALUE` to override a config value for one run, e.g.
@@ -131,8 +137,10 @@ loss: E[D(x̃)] − E[D(x)] + 10·GP   (5 critic steps per generator step, no we
     no logic.
   - Promotion: a new model is promoted to the Hugging Face model repo only if it beats the
     registry best on the same dataset.
-  - Demo Space: a Docker container. Deploys go through a GitHub Actions job that waits
-    for human approval.
+  - Demo Space: a static page. The generator and the property oracles are exported to
+    ONNX (checked against PyTorch to within 1e-4) and run in the browser with ONNX Runtime
+    Web. Hugging Face only hosts Docker/Gradio Spaces on free hardware for PRO accounts.
+    Deploys go through a GitHub Actions job that waits for human approval.
 
 ---
 
@@ -148,11 +156,13 @@ src/cgan_polymer/
                 acceptance, robustness
   registry/     Hugging Face Hub client, serving bundle + promotion rule
   inference.py  ServingModel used by generate.py and the app
+  web_export.py ONNX + asset export for the in-browser demo
 scripts/        prepare_data, train, evaluate, generate, hub_data, push_model,
-                robustness, deploy_space
+                robustness, export_web, deploy_space
 notebooks/      01_eda (executed), kaggle_train (thin entrypoint)
-app/            Gradio app, pinned requirements, Dockerfile, Space card
-tests/          260+ offline pytest tests
+app/            local Gradio app, pinned requirements, Dockerfile
+web/            the hosted static demo (ONNX Runtime Web), its Space card and Node tests
+tests/          270+ offline pytest tests
 ```
 
 Full tree and module contracts: [REPO_STRUCTURE.md](REPO_STRUCTURE.md).
@@ -179,11 +189,16 @@ Full tree and module contracts: [REPO_STRUCTURE.md](REPO_STRUCTURE.md).
 
 **Built:** all task cards, Phases 0–7 (TASKS.md).
 
+**Hosted (2026-11-10), all private for now:** the dataset
+(`jopearso/cgan-polymer-fingerprints`), the model (`jopearso/cgan-polymer-wgan-gp`) and the
+static demo Space (`jopearso/cgan-polymer-demo`).
+
 **Still needs a human:**
-1. Choose the Hugging Face repo names and set `registry.*`.
-2. Push the dataset and run the Kaggle notebook.
-3. Configure the `huggingface-space` GitHub environment with a reviewer.
-4. Approve the first Space deploy and make it public.
+1. Check the private Space, then make the Space, the model and the GitHub repo public.
+2. Once the repo is public, configure the `huggingface-space` GitHub environment with a
+   required reviewer, the `HF_TOKEN` secret and the `HF_SPACE_REPO` / `HF_MODEL_REPO`
+   variables, so later deploys run from Actions.
+3. Optionally run the Kaggle notebook. The promoted model came from the local training run.
 
 **Data:** Bicerano / HT-MD via Hugging Face (`AdrianM0/bicerano_polymers`). The license
 was confirmed with the dataset maintainer; see DATA.md §3.7.

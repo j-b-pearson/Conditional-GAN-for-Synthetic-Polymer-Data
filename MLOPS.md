@@ -27,8 +27,8 @@ lifecycle from a code push to a redeployed demo. Tooling and quotas are in
    └───────────────────┘                                ▼
                                               ┌───────────────────────┐
                                               │ Hugging Face Spaces    │
-                                              │ rebuild container →    │
-                                              │ Gradio/FastAPI app     │
+                                              │ export ONNX → static   │
+                                              │ page (runs in browser) │
                                               └───────────────────────┘
 ```
 
@@ -113,12 +113,30 @@ Kicking off runs can be manual (open notebook, run all) or automated via the Kag
   repo, then exposes: choose a target property → sample $N$ synthetic fingerprints → show
   diagnostics (bit-activation summary, oracle-recovered property, UMAP overlay).
 
-**As built (T6.2):** `.github/workflows/deploy.yml` builds and smoke-tests the image, then a
-`deploy` job, which runs only after approval in the `huggingface-space` GitHub environment
-(required reviewers), runs `scripts/deploy_space.py`. That script uploads the Space, sets its
-`CGAN_MODEL_REPO` variable and restarts it, so the app pulls the latest promoted model. The
-workflow is triggered by hand or by a `model-promoted` `repository_dispatch`. A Hugging Face
-webhook cannot send GitHub's auth header itself, so a webhook needs a small relay.
+**As built (T6.2, changed by T6.3):** the plan above assumed a free Docker Space. On
+2026-11-10 creating one failed with HTTP 402: Hugging Face now needs a PRO subscription for
+Docker and Gradio Spaces on the free `cpu-basic` hardware, and only **static** Spaces are
+free. The maintainer chose a static Space that runs the model in the visitor's browser:
+
+- `cgan_polymer.web_export` exports the promoted bundle: the generator and the stacked
+  oracles to ONNX (each checked against PyTorch, `web.parity_atol`), the persisted scaler's
+  parameters, the reference set's bits and properties, and a PCA projection, plus
+  `meta.json`.
+- `web/` is the page. ONNX Runtime Web (pinned CDN version) runs the models; `web/lib.js`
+  reimplements the scaler, the Tier-2 bit statistics and the projection, and
+  `tests/test_web.py` checks each against the Python code.
+- Differences from the Gradio app: the overlay is a PCA, not UMAP (UMAP cannot place new
+  points in a browser), and seeds use a JavaScript RNG, so they do not reproduce Python
+  seeds. The Gradio app (`make app`) and its Docker image still run locally.
+
+`.github/workflows/deploy.yml` runs the page's Node tests, then a `deploy` job, which runs
+only after approval in the `huggingface-space` GitHub environment (required reviewers), runs
+`scripts/deploy_space.py`. That script pulls the model repo, exports it, stages the page
+with the assets and uploads them as one commit that mirrors the staging folder. A static
+Space needs no restart. The workflow is triggered by hand or by a `model-promoted`
+`repository_dispatch`. A Hugging Face webhook cannot send GitHub's auth header itself, so a
+webhook needs a small relay. The first deploy (2026-11-10) was run by hand with
+`scripts/deploy_space.py`.
 
 Required reviewers on an environment are not available for a **private** repo on GitHub's
 free plan: on 2026-11-07 the API refused the rule with HTTP 422 ("billing plan"), even
@@ -144,7 +162,8 @@ the rule does not gate anything.
 | Model promotion | Kaggle (end of run) | `scripts/push_model.py` / registry client |
 | Robustness reports | Local or Kaggle | `scripts/robustness.py seeds` / `ratios` |
 | Space deploy (human-approved) | GitHub Actions | `.github/workflows/deploy.yml` → `scripts/deploy_space.py` |
-| Demo serving | HF Spaces (CPU) | `app/app.py` |
+| Demo serving | Visitor's browser (static HF Space) | `web/` + exported ONNX (`scripts/export_web.py`) |
+| Local demo | Local / Docker | `app/app.py` (`make app`) |
 
 ---
 

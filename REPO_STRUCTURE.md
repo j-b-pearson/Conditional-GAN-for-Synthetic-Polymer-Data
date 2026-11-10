@@ -36,11 +36,12 @@ cgan-polymer/
 │   ├── train.yaml
 │   ├── eval.yaml              # evaluation settings (Tiers 2–5) + acceptance bars (§6.2)
 │   ├── registry.yaml          # Hugging Face repo ids, visibility, model-card settings
-│   └── app.yaml               # demo app + generate.py settings
+│   └── app.yaml               # demo app, generate.py and web (static demo) settings
 ├── src/
 │   └── cgan_polymer/
 │       ├── __init__.py
 │       ├── inference.py        # ServingModel: generator + persisted scaler + reference set
+│       ├── web_export.py       # ONNX + asset export for the static in-browser demo
 │       ├── data/
 │       │   ├── __init__.py
 │       │   ├── download.py     # fetch raw data (HF / URL / local)
@@ -85,20 +86,27 @@ cgan-polymer/
 │   ├── hub_data.py             # push/pull the processed dataset repo
 │   ├── push_model.py           # promote checkpoint to HF model repo (only if better)
 │   ├── robustness.py           # generator-seed summary + ratio curve (T7.2)
-│   └── deploy_space.py         # stage / push the demo Space (human-approved in CI)
+│   ├── export_web.py           # serving bundle -> ONNX + web assets (T6.3)
+│   └── deploy_space.py         # export, stage and push the static demo Space (human-approved in CI)
 ├── notebooks/
 │   ├── 01_eda.ipynb            # EDA on the real dataset
 │   └── kaggle_train.ipynb      # thin Kaggle training entrypoint
-├── app/
+├── app/                        # local Gradio demo (`make app`) and its container
 │   ├── app.py                  # Gradio demo
 │   ├── requirements.txt        # pinned serving set
-│   ├── Dockerfile
-│   └── space/README.md         # Space card (front matter for a Docker Space)
+│   └── Dockerfile
+├── web/                        # the hosted demo: a static page running ONNX in the browser
+│   ├── index.html
+│   ├── main.js                 # loads the assets, runs ONNX Runtime Web, renders
+│   ├── lib.js                  # pure logic mirrored from Python (scaler, bit stats, PCA)
+│   ├── style.css
+│   ├── space/README.md         # Space card (front matter for a static Space)
+│   └── tests/                  # node --test unit tests + a CLI the Python tests call
 ├── tests/                      # pytest: one file per module/script, all offline
 └── .github/
     └── workflows/
         ├── ci.yml              # lint + test
-        └── deploy.yml          # build image, then human-approved Space deploy
+        └── deploy.yml          # test the page, then human-approved Space deploy
 ```
 
 ---
@@ -122,6 +130,7 @@ cgan-polymer/
 | `registry/hf_hub.py` | Versioned push/pull to HF Hub (HF_TOKEN only; new repos private); model card. | `push_dataset`, `pull_dataset`, `push_folder`, `pull_folder`, `fetch_registry_metrics`, `build_model_card` |
 | `registry/bundle.py` | Serving bundle (checkpoint, scaler, oracles, reference set, metrics, card); promote-only-if-better. | `write_bundle(...)`, `bundle_metrics(ckpt, report)`, `is_improvement(new, current) -> bool` |
 | `inference.py` | Generate for a target in real units through the persisted scaler; diagnostics. | `ServingModel.from_bundle(dir)`, `.from_checkpoint(cfg, path)`, `.generate(targets, n, seed) -> GenerationResult` (`fingerprints: [n, 2048]`) |
+| `web_export.py` | Export a serving bundle for the browser: ONNX generator and stacked oracles (checked against PyTorch), scaler parameters, reference bits, PCA projection, `meta.json`. | `export_web(model, out_dir, web_cfg=, app_cfg=) -> Path`, `load_bundle(cfg, source=, bundle_dir=)`; ONNX `generator(z [B, z_dim], cond [B, d_c]) -> [B, 2048]`, `oracles(x [B, 2048]) -> [B, d_c]` |
 | `evaluation/acceptance.py` | EVALUATION §6.2 bars as booleans. | `acceptance_checks(metrics, cfg)`, `generator_seed_check(lifts, acceptance)` |
 | `evaluation/robustness.py` | Tier-4 lift across generator seeds; ratio curve. | `seed_summary(reports, acceptance)`, `ratio_curve(generator, data, cfg, ratios)` |
 | `utils/config.py` | Merge YAML into a typed config object; CLI overrides. | `load_config(path) -> Config`, `apply_overrides(cfg, ["k=v"])` |
@@ -138,6 +147,7 @@ cgan-polymer/
 name = "cgan-polymer"
 version = "0.1.0"
 description = "Conditional WGAN-GP for synthetic polymer fingerprint generation"
+license = {text = "MIT"}
 requires-python = ">=3.10"
 dependencies = [
   "torch>=2.1",
@@ -157,8 +167,10 @@ dependencies = [
 
 [project.optional-dependencies]
 # ruff/black are pinned: CI installs fresh, and new releases add lint rules (ruff 0.17 did).
-dev = ["pytest", "ruff==0.17.3", "black==26.10.1", "mypy", "pre-commit"]
+dev = ["pytest", "ruff==0.17.3", "black==26.10.1", "mypy", "pre-commit", "cgan-polymer[web]"]
 app = ["gradio", "fastapi", "uvicorn"]
+# ONNX export for the static in-browser demo (T6.3); onnxruntime checks it against PyTorch.
+web = ["onnx", "onnxscript", "onnxruntime"]
 
 [build-system]
 requires = ["setuptools>=61.0"]
@@ -184,7 +196,7 @@ addopts = "-q"
 ### `Makefile`
 
 ```makefile
-.PHONY: setup lint format test data train eval generate app push-data pull-data push-model clean
+.PHONY: setup lint format test data train eval generate app web serve-web deploy-space push-data pull-data push-model clean
 
 setup:
 	pip install -e ".[dev,app]"
@@ -200,6 +212,7 @@ format:
 
 test:
 	pytest -q
+	node --test web/tests/lib.test.mjs
 
 data:
 	python scripts/prepare_data.py --config configs/default.yaml
@@ -215,6 +228,15 @@ generate:
 
 app:
 	python app/app.py
+
+web:
+	python scripts/deploy_space.py --config configs/default.yaml --dry-run
+
+serve-web:
+	python -m http.server 8765 --bind 127.0.0.1 -d artifacts/space
+
+deploy-space:
+	python scripts/deploy_space.py --config configs/default.yaml
 
 push-data:
 	python scripts/hub_data.py push --config configs/default.yaml
@@ -243,6 +265,7 @@ __pycache__/
 *.pt
 *.ckpt
 *.joblib
+*.onnx
 .DS_Store
 .ipynb_checkpoints/
 
@@ -465,6 +488,18 @@ generate:                            # scripts/generate.py (`make generate`)
   default_n: 1000
   seed: 0
   out_dir: "artifacts/generated"
+
+web:                                 # static in-browser demo (web/, T6.3; MLOPS.md §5.5)
+  out_dir: "artifacts/web"           # exported model assets: ONNX, meta.json, bits (git-ignored)
+  staging_dir: "artifacts/space"     # assembled static Space that deploy_space.py uploads
+  onnx_opset: 18                     # supported by the onnxruntime-web version web/index.html pins
+  parity_batch: 64                   # export check: ONNX vs PyTorch on this many random inputs
+  parity_atol: 1.0e-4                # ... and they may differ by at most this much
+  projection: "pca"                  # linear, so the browser can place new samples (UMAP cannot)
+  source_url: "https://github.com/j-b-pearson/Conditional-GAN-for-Synthetic-Polymer-Data"
+  units:                             # display labels only (DATA.md §3.7)
+    Tg: "K"
+    density: "g/cm³"
 ```
 
 ### `configs/default.yaml`
@@ -559,6 +594,10 @@ to the versions the model was trained and tested with. `scikit-learn` must match
 that pickled the persisted scaler. The package is then installed with `--no-deps`, so the
 training-only dependencies (`wandb`, `datasets`, `tqdm`) stay out of the image.
 
-A Docker Space needs the `Dockerfile` at its root next to a `README.md` with Space front
-matter; `scripts/deploy_space.py` assembles that layout from `app/Dockerfile`,
-`app/space/README.md`, `src/`, `configs/` and `app/`.
+The container runs the Gradio app locally. It is no longer what the hosted demo uses:
+Hugging Face needs a PRO subscription for Docker and Gradio Spaces on free hardware (HTTP 402,
+2026-11-10), so the hosted demo is a **static Space** (T6.3). `scripts/deploy_space.py`
+exports the promoted bundle with `cgan_polymer.web_export`, then stages `web/index.html`,
+`main.js`, `lib.js`, `style.css`, the card `web/space/README.md` (`sdk: static`) and the
+exported `generator.onnx`, `oracles.onnx`, `meta.json`, `reference_bits.bin` and
+`projection.bin`. The page loads ONNX Runtime Web from a pinned CDN URL.

@@ -12,3 +12,15 @@ generate:                            # scripts/generate.py (`make generate`)
   default_n: 1000
   seed: 0
   out_dir: "artifacts/generated"
+
+web:                                 # static in-browser demo (web/, T6.3; MLOPS.md §5.5)
+  out_dir: "artifacts/web"           # exported model assets: ONNX, meta.json, bits (git-ignored)
+  staging_dir: "artifacts/space"     # assembled static Space that deploy_space.py uploads
+  onnx_opset: 18                     # supported by the onnxruntime-web version web/index.html pins
+  parity_batch: 64                   # export check: ONNX vs PyTorch on this many random inputs
+  parity_atol: 1.0e-4                # ... and they may differ by at most this much
+  projection: "pca"                  # linear, so the browser can place new samples (UMAP cannot)
+  source_url: "https://github.com/j-b-pearson/Conditional-GAN-for-Synthetic-Polymer-Data"
+  units:                             # display labels only (DATA.md §3.7)
+    Tg: "K"
+    density: "g/cm³"

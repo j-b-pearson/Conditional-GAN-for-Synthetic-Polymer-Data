@@ -9,6 +9,7 @@ __pycache__/
 *.pt
 *.ckpt
 *.joblib
+*.onnx
 .DS_Store
 .ipynb_checkpoints/
 

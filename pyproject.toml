@@ -22,8 +22,10 @@ dependencies = [
 
 [project.optional-dependencies]
 # ruff/black are pinned: CI installs fresh, and new releases add lint rules (ruff 0.17 did).
-dev = ["pytest", "ruff==0.17.3", "black==26.10.1", "mypy", "pre-commit"]
+dev = ["pytest", "ruff==0.17.3", "black==26.10.1", "mypy", "pre-commit", "cgan-polymer[web]"]
 app = ["gradio", "fastapi", "uvicorn"]
+# ONNX export for the static in-browser demo (T6.3); onnxruntime checks it against PyTorch.
+web = ["onnx", "onnxscript", "onnxruntime"]
 
 [build-system]
 requires = ["setuptools>=61.0"]

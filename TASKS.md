@@ -222,6 +222,32 @@ Legend — each card lists: **Files**, **Depends on**, **Acceptance**.
   HF webhooks cannot call GitHub's API directly, so "rebuild on new model version" is a
   `model-promoted` repository_dispatch (sent by hand or by a small relay), still approval-gated.
 
+- [x] **T6.3 — Static in-browser demo** *(added 2026-11-10)*
+  Files: `src/cgan_polymer/web_export.py`, `scripts/export_web.py`, `web/`,
+  `scripts/deploy_space.py`, `.github/workflows/deploy.yml`, `configs/app.yaml` (`web:`).
+  Depends on: T6.2
+  Why: creating the Docker Space failed with HTTP 402. Hugging Face now needs PRO for
+  Docker/Gradio Spaces on free hardware, and only static Spaces are free. The maintainer
+  chose a static page that runs the model in the browser over paying for PRO.
+  Acceptance: the generator and oracles run in the browser and match PyTorch; the page uses
+  the persisted training scaler's parameters, never a re-fit; it shows requested vs recovered
+  properties, the bit statistics and a projection over the real set, and offers downloads;
+  the deploy stays approval-gated; nothing secret or private reaches the page.
+  — Done 2026-11-10: `web_export` exports the generator and the stacked oracles to ONNX
+  (opset 18, dynamic batch) and refuses an export whose output differs from PyTorch by more
+  than `web.parity_atol` (measured: 8.6e-7 and 2.4e-7). It also writes the scaler
+  parameters, packed reference bits and a 2-D PCA. `web/lib.js` reimplements the scaler,
+  the Tier-2 summary statistics, the projection and the slider bounds. `tests/test_web.py`
+  runs it under Node and compares each with the Python version. In the browser, fixed inputs
+  gave fingerprints within 4.8e-7 of PyTorch. Tg 362 requested → 367.9 ± 27 recovered;
+  512 samples take about 0.3 s.
+  **Differences from the Gradio app:** the projection is PCA, not UMAP (UMAP cannot place
+  new points in a browser), and seeds use a JS RNG, so they do not reproduce Python seeds.
+  The Gradio app and Dockerfile stay for local use; the Docker Space card was removed.
+  **Deployed (by hand, private):** `jopearso/cgan-polymer-demo`. Its served files are
+  byte-identical to the locally tested staging, apart from a variables script Hugging Face
+  injects into `index.html`.
+
 ---
 
 ## Phase 7 — Hardening
@@ -306,7 +332,7 @@ Keep this file authoritative: tick boxes as tasks land, and if a task is partial
 the remainder inline (e.g. `— T4.4: baseline done, seed sweep deferred to T7.2`). The next
 agent should be able to resume from this file alone.
 
-### Session status (updated 2026-11-07: all cards built, Phases 0–7)
+### Session status (updated 2026-11-10: all cards built; data, model and demo hosted privately)
 
 **2026-11-07, Phases 5–7 (branch `claude/phase5-7`, stacked on `claude/phase1-data-pipeline`):**
 
@@ -340,23 +366,21 @@ agent should be able to resume from this file alone.
   promoted to the private `jopearso/cgan-polymer-wgan-gp`; the app loaded it from the Hub and
   generated. The model came from the local training run, not from Kaggle: the Kaggle notebook
   has not been run.
-- **Space blocked (2026-11-10):** creating `jopearso/cgan-polymer-demo` failed with HTTP 402.
-  Hugging Face now requires a PRO subscription for Docker and Gradio Spaces on the free
-  `cpu-basic` hardware; only static Spaces are free. This contradicts INFRASTRUCTURE.md's
-  free-tier assumption and needs a maintainer decision.
-- **Data and training:** `make push-data`, then run `notebooks/kaggle_train.ipynb` on
-  Kaggle with secrets.
+- **Space (2026-11-10):** the Docker Space was refused with HTTP 402 (PRO needed). The
+  maintainer chose a static in-browser demo instead (T6.3). It is deployed, private, at
+  `jopearso/cgan-polymer-demo`.
+- **Data and training:** the dataset is pushed. Running `notebooks/kaggle_train.ipynb` on
+  Kaggle is optional: the promoted model came from the local run.
 - **Deployment setup:** create the `huggingface-space` GitHub environment with a required
   reviewer. GitHub refused the reviewer rule on 2026-11-07 while the repo was private on a
   free plan (HTTP 422, "billing plan"), so do this after the repo is public. Do not keep
   the environment without the rule: an ungated environment lets deploys run without
   approval. Then add the `HF_TOKEN` secret and the `HF_SPACE_REPO` / `HF_MODEL_REPO`
   variables. Until then, the first deploy is a manual `scripts/deploy_space.py` run.
-- **Publishing:** approve the first deploy, give the Space an `HF_TOKEN` secret if the
-  model repo stays private, then make the Space public. Until then the PROJECT_SCOPE
-  "Deployment: live on HF Spaces" criterion is unmet.
-
-No real Hub upload, Kaggle run or Space deploy was made.
+- **Publishing:** check the private Space while signed in to Hugging Face, then make the
+  Space (and, if wanted, the model and dataset) public, and make the GitHub repo public. The
+  static page needs no `HF_TOKEN`: it carries its own model files. Until the Space is public
+  the PROJECT_SCOPE "Deployment: live on HF Spaces" criterion is met only privately.
 
 **Earlier status (2026-10-31: Phase 4 complete, Tier 4 lift confirmed over seeds)**
 
