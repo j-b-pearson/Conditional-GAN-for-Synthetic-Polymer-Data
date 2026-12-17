@@ -1,206 +1,92 @@
-# CGAN Polymer: synthetic polymer fingerprints with a conditional WGAN-GP
+# Conditional GAN for Synthetic Polymer Data
 
-[![CI](https://github.com/j-b-pearson/Conditional-GAN-for-Synthetic-Polymer-Data/actions/workflows/ci.yml/badge.svg)](https://github.com/j-b-pearson/Conditional-GAN-for-Synthetic-Polymer-Data/actions/workflows/ci.yml)
-![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue)
-![PyTorch](https://img.shields.io/badge/PyTorch-WGAN--GP-ee4c2c)
-![Code style: black](https://img.shields.io/badge/code%20style-black-000000)
-[![License: MIT](https://img.shields.io/badge/license-MIT-green)](LICENSE)
+Status: Work in progress
 
-A **conditional Wasserstein GAN with gradient penalty** that generates 2048-bit Morgan
-fingerprints of polymer repeat units for a requested glass-transition temperature
-(**Tg**) and density. The synthetic fingerprints **augment** a small real training set,
-and the project measures whether that actually helps a downstream Tg regressor. Built in
-PyTorch with a free-tier MLOps stack: Weights & Biases, Hugging Face Hub + Spaces, Kaggle
-GPUs and GitHub Actions.
+A conditional Wasserstein GAN with gradient penalty (WGAN-GP), in PyTorch, that generates 2048-bit RDKit Morgan fingerprints (radius 2) of polymer repeat units for a requested glass transition temperature (Tg) and density. The test that matters is whether adding the generated fingerprints to a small real training set makes a downstream Tg regressor more accurate.
 
-**Demo:** [huggingface.co/spaces/jopearso/cgan-polymer-demo](https://huggingface.co/spaces/jopearso/cgan-polymer-demo).
-The model runs in your browser: it is exported to ONNX and executed with ONNX Runtime Web, so
-the static page needs no server.
+## Why it matters for chemistry
 
-**Headline result.** Adding synthetic fingerprints to the 249 real training polymers lowers
-a random-forest Tg regressor's error on the held-out real test split by **+1.24 K RMSE
-(≈ 3 %), 95 % CI [+0.33, +2.15] K**. That is the mean over 4 independently trained
-generators, all 4 positive. The protocol was written down and committed before those runs.
-The effect is real but small, and this README says so rather than quoting the much larger
-validation numbers.
+Polymer property datasets are small. This one has 313 polymers with measured Tg. Models trained on a few hundred rows overfit, and new measurements are slow and expensive. If a generator can produce extra training examples that carry real structure-property signal, property models get better without new lab work. If it can't, that is worth knowing too, so the project scores the generator by downstream lift on real held-out polymers rather than by how realistic the samples look.
 
----
+## Data
 
-## What this is (and is not)
+Real public data, not synthetic: the Bicerano / HT-MD polymer set on Hugging Face (`AdrianM0/bicerano_polymers`, file `HT_MD_polymer_properties.csv`, revision pinned in `configs/data.yaml`, MIT license). 313 polymers with experimental Tg (K) and MD-calculated density. Splits are 249 train, 32 val, 32 test, fixed by seed and saved with hashes.
 
-**Is:** an end-to-end, reproducible pipeline:
+The dataset choice is still open. A larger or more varied set may replace it.
 
-1. Featurize real polymer data (the Bicerano / HT-MD set, 313 polymers) into Morgan
-   fingerprints.
-2. Train a conditional WGAN-GP on them.
-3. Generate fingerprints on demand for any target in the training range.
-4. Evaluate across five tiers, ending with the **augmentation lift** on a real test split.
-5. Promote, version and serve the model.
+## How to run
 
-**Is not:** a molecule generator. Morgan fingerprints are hashed and non-invertible, so no
-SMILES or structure can be recovered from a generated sample. That is deliberate: the
-downstream property models consume fingerprints. See
-[ARCHITECTURE.md §8](ARCHITECTURE.md).
+Python 3.10+, a CUDA GPU recommended (CPU works, slower).
 
----
+```bash
+python -m venv .venv
+source .venv/bin/activate          # Windows: .venv\Scripts\activate
+pip install -e ".[dev]"            # or: pip install -r requirements.txt && pip install -e .
+export PYTHONPATH=src WANDB_MODE=disabled
+
+python scripts/prepare_data.py --config configs/default.yaml
+python scripts/train.py --config configs/default.yaml --device cuda --wandb-mode disabled
+python scripts/evaluate.py --config configs/default.yaml --checkpoint artifacts/checkpoints/best.pt --device cuda --wandb-mode disabled
+pytest -q
+```
+
+Other generator seeds: add `--set train.seed=3 --set train.checkpoint.dir=artifacts/seeds/s3/checkpoints` to `train.py`, evaluate into `--out artifacts/seeds/s3/eval`, then summarize with `python scripts/robustness.py --config configs/default.yaml seeds <report.json files>`. W&B and the Hugging Face Hub are optional; everything above runs offline after the data download.
+
+## Method choices
+
+- **Fingerprints, not molecules.** The generator outputs Morgan fingerprints because the downstream property models consume fingerprints. Fingerprints are hashed, so no SMILES can be recovered from a generated sample. This is a data augmentation tool, not a molecule designer.
+- **WGAN-GP.** Wasserstein loss with gradient penalty (weight 10, 5 critic steps per generator step) trains more stably on small data than a standard GAN. The critic uses LayerNorm instead of BatchNorm, because BatchNorm breaks the per-sample gradient penalty.
+- **Conditioning.** Tg and density are scaled to [-1, 1] with a scaler fit on train only and saved, then concatenated to the noise vector and to the critic input.
+- **Checkpoint chosen on val, scored on test.** The kept checkpoint is the one with the best augmentation lift on the 32-polymer val split. The test split is only used for the final report.
+- **Five evaluation tiers**, with acceptance bars written down before the runs (`configs/eval.yaml`, `docs/EVALUATION.md`):
+  1. Training health (losses, gradient penalty).
+  2. Sample validity: bit statistics, Tanimoto similarity, MMD² and Fréchet distance against an independent-bits baseline.
+  3. Conditioning: frozen property oracles check that a sample's predicted Tg matches the requested Tg, compared with shuffled conditions.
+  4. Downstream lift: a random forest Tg regressor trained on real only vs. real plus synthetic, scored on the real test split, over 5 regressor seeds.
+  5. UMAP overlays of real and generated fingerprints.
+- **Robustness over generator seeds.** The full train and evaluate run is repeated for generator seeds 42, 3, 4 and 5, and the mean lift gets a 95% t-interval.
 
 ## Results
 
-All numbers are on the **test** split (32 real polymers, never used for any choice).
-Checkpoints were selected on the val split. The full record, including what was tried and
-what did not work, is in [TASKS.md](TASKS.md) (Tier 4 record) and
-[EVALUATION.md](EVALUATION.md).
+All from runs in this repo, on the real Bicerano / HT-MD data, test split of 32 polymers. Tier 4 compares a random forest trained on the 249 real training polymers with the same model trained on those plus 498 generated fingerprints.
 
-| Tier | What it asks | Result (production generator) | Bar (§6.2) |
-|---|---|---|---|
-| 1 Training health | Does the critic converge without NaNs? | Wasserstein estimate stable; GP ≈ 0.03 at the end | — |
-| 2 Sample validity | Do binarized samples look like real fingerprints? | No collapse; 0.8 % exact copies; Fréchet-FP **1.46** vs 5.49 for an independent-bits baseline; but MMD² **0.011 vs 0.007** for that baseline | **fails** on MMD² (3 of 4 generators) |
-| 3 Conditioning | Does a frozen oracle recover the requested Tg? | Tg MAE **28.3 K** vs 131.8 K with shuffled conditions (oracle's own error 21.2 K) | passes |
-| 4 Downstream (north star) | Does real + synthetic beat real-only? | RMSE 38.1 → 36.5 K (**+1.58 K, +4.2 %**), 4 of 5 regressor seeds positive | passes |
-| 4 Across generators | Does it hold for other training seeds? | **+1.24 K, 95 % CI [+0.33, +2.15]**, 4 of 4 positive | passes |
+| Generator seed | Test RMSE, real only (K) | Test RMSE, real + synthetic (K) | Lift (K) | Tier 2 MMD² (baseline 0.007) | Tier 3 Tg MAE (shuffled) |
+|---|---|---|---|---|---|
+| 42 | 38.07 | 36.50 | +1.58 (4.2%) | 0.011 | 28.3 K (131.8 K) |
+| 3 | 38.07 | 36.21 | +1.87 (4.8%) | 0.007 | 30.2 K (129.3 K) |
+| 4 | 38.07 | 37.21 | +0.86 (2.2%) | 0.008 | 28.8 K (133.1 K) |
+| 5 | 38.07 | 37.41 | +0.66 (1.7%) | 0.008 | 30.1 K (130.5 K) |
 
-<p align="center">
-  <img src="assets/conditioning_scatter.png" width="49%"
-       alt="Requested vs oracle-recovered Tg and density for generated fingerprints">
-  <img src="assets/umap_overlay.png" width="49%"
-       alt="UMAP of real and generated fingerprints, coloured by source and by Tg">
-</p>
+Across the four generator seeds the mean test lift is +1.24 K, 95% CI [+0.33, +2.15] K, and all four are positive. Each seed's lift is the mean over 5 random forest seeds; 4 of 5 were positive for every generator.
 
-*Left: the property a frozen oracle recovers from each generated fingerprint against the
-property requested. Tg tracks the diagonal; density only loosely. Right: generated samples
-(×) overlap the real training set in a UMAP of binarized fingerprints (Jaccard distance).*
+What this shows and does not show:
 
-**Reading it honestly.**
-- **Tier 4: small but real.** Val-split readings during training were about ten times
-  larger than the test lift (a 32-row val split is noisy, and the selected checkpoint is
-  the best of many readings).
-- **A control rules out reweighting.** Appending duplicated *real* rows instead of
-  synthetic ones makes the regressor worse, so the gain comes from the generated samples.
-- **Tier 2 fails one of its two distance bars.** The generator's binarized samples set
-  about 19 bits against 26 for real polymers. The Tanimoto-kernel MMD is sensitive to that
-  sparsity, while the baseline matches bit counts by construction. On Fréchet distance,
-  which looks at the correlation structure, the generator is far better than the baseline.
-  The bars were fixed before this was measured, and they stay where they are.
-- **Density conditioning is only loosely verifiable.** It beats shuffled conditions, but
-  the density oracle is weak (val Spearman 0.47, vs 0.98 for Tg).
+- The lift is small: about 1 K of RMSE on a 38 K baseline. The val-split lift that picked each checkpoint was much larger (about 17 K for seed 42), because a 32-row val split is noisy and the chosen checkpoint is the best of many readings. The test number is the one to trust.
+- Conditioning works for Tg. A frozen oracle recovers the requested Tg with about 28 to 30 K MAE, against about 130 K when the conditions are shuffled. The oracle's own error on real polymers is 21 K. Density conditioning beats shuffled too, but the density oracle is weak, so it can't be judged well.
+- Tier 2 is mixed. Generated samples set about 19 bits against about 26 for real polymers. On Fréchet distance the generator is far closer to real data than the independent-bits baseline (1.3 to 1.5 vs. 5.5). On MMD² it is no better than that baseline: 3 of the 4 generators miss the bar (MMD² below the baseline's), and the fourth passes by a hair.
+- One small public dataset, one regressor type. No claim that this carries over to other polymer families or other models.
 
----
+## Status
 
-## Quickstart
+Done:
 
-```bash
-python -m venv .venv && source .venv/bin/activate
-pip install -e ".[dev,app]"
-cp .env.example .env              # WANDB_API_KEY / HF_TOKEN / KAGGLE_*; never committed
+- Data pipeline with pinned dataset revision, saved scaler and hashed splits.
+- Generator, critic, WGAN-GP training with AMP and checkpointing.
+- Five-tier evaluation, acceptance bars, seed robustness.
+- Model bundle, ONNX export and a static in-browser demo page (`web/`). The demo and model are not hosted publicly yet.
+- Offline test suite (network clients mocked).
 
-make data      # download the pinned HF dataset revision -> fingerprints + persisted scaler
-make train     # ~7 min on an RTX-class GPU; best.pt selected on the val split
-make eval      # five-tier report -> artifacts/eval/report.json (+ W&B)
-make generate  # 1,000 fingerprints for Tg = 400 K -> artifacts/generated/*.npz
+Not done:
 
-python scripts/push_model.py --config configs/default.yaml --dry-run   # stage the bundle
-python app/app.py --source local --bundle-dir artifacts/bundle          # Gradio demo at :7860
-python scripts/deploy_space.py --config configs/default.yaml --source local --dry-run
-make serve-web                                                          # static demo at :8765
-```
+- Choose the final dataset.
+- Make the Tier 2 MMD² result pass consistently (the bit-count gap is the likely cause).
+- Compare with simpler augmentation (noise, SMOTE-style interpolation) at equal sample counts.
+- Public demo.
 
-Every entrypoint takes `--set KEY=VALUE` to override a config value for one run, e.g.
-`--set train.seed=3`. `make test` runs the offline test suite (no network: the Hub, W&B and
-Kaggle clients are mocked). `make lint` runs Ruff and Black.
+## Next steps
 
----
+1. Decide on the dataset and rerun the seed protocol on it.
+2. Add simpler augmentation baselines to Tier 4.
+3. Try other downstream regressors (gradient boosting, MLP) to see whether the lift is specific to random forests.
 
-## How it works
-
-```
-SMILES ──RDKit──▶ Morgan FP [2048]          (Tg, density) ──MinMax [-1,1]──▶ c [2]
-                                                         (scaler persisted, never re-fit)
-z ~ N(0, I) [128] ⊕ c ──▶ Generator (MLP + BatchNorm, sigmoid) ──▶ x̃ ∈ (0,1)^2048
-                       x or x̃ ⊕ c ──▶ Critic (MLP + LayerNorm, linear head) ──▶ score
-loss: E[D(x̃)] − E[D(x)] + 10·GP   (5 critic steps per generator step, no weight clipping)
-```
-
-- **Generator:** a 3-layer MLP (BatchNorm, LeakyReLU) with a sigmoid head.
-- **Critic:** a 3-layer MLP with **LayerNorm**. BatchNorm would break the per-sample
-  gradient penalty. Its head is linear.
-- **Training:** Adam (lr 1e-4, betas (0, 0.9)), AMP, 1000 epochs. The checkpoint with the
-  best val augmentation lift is kept.
-- **Evaluation** (EVALUATION.md):
-  - Tier 2: bit statistics, Tanimoto, an unbiased Tanimoto MMD², and Fréchet distance on
-    a PCA of the binarized fingerprints. There is no FCD, because it needs SMILES.
-  - Tier 3: frozen per-property oracles, against a shuffled-condition baseline.
-  - Tier 4: a random forest trained on real only, real + synthetic, and synthetic only,
-    paired over seeds.
-  - Tier 5: UMAP overlays.
-- **MLOps** (MLOPS.md):
-  - Kaggle notebook: pulls the processed data → trains → evaluates → promotes. It holds
-    no logic.
-  - Promotion: a new model is promoted to the Hugging Face model repo only if it beats the
-    registry best on the same dataset.
-  - Demo Space: a static page. The generator and the property oracles are exported to
-    ONNX (checked against PyTorch to within 1e-4) and run in the browser with ONNX Runtime
-    Web. Hugging Face only hosts Docker/Gradio Spaces on free hardware for PRO accounts.
-    Deploys go through a GitHub Actions job that waits for human approval.
-
----
-
-## Repository layout
-
-```
-configs/        data / model / train / eval (+ acceptance bars) / registry / app YAML
-src/cgan_polymer/
-  data/         download, featurize (RDKit), preprocess (scaler, splits, hashes), dataset
-  models/       generator, critic, property oracle
-  training/     WGAN-GP losses, trainer, checkpoint callback
-  evaluation/   validity, distribution, conditioning, downstream, visualize, suite,
-                acceptance, robustness
-  registry/     Hugging Face Hub client, serving bundle + promotion rule
-  inference.py  ServingModel used by generate.py and the app
-  web_export.py ONNX + asset export for the in-browser demo
-scripts/        prepare_data, train, evaluate, generate, hub_data, push_model,
-                robustness, export_web, deploy_space
-notebooks/      01_eda (executed), kaggle_train (thin entrypoint)
-app/            local Gradio app, pinned requirements, Dockerfile
-web/            the hosted static demo (ONNX Runtime Web), its Space card and Node tests
-tests/          270+ offline pytest tests
-```
-
-Full tree and module contracts: [REPO_STRUCTURE.md](REPO_STRUCTURE.md).
-
----
-
-## Documentation
-
-| Doc | Purpose |
-|---|---|
-| [CLAUDE.md](CLAUDE.md) | Operating manual for agents: guardrails, commands, definition of done |
-| [PROJECT_SCOPE.md](PROJECT_SCOPE.md) | Objectives, non-goals, success criteria |
-| [ARCHITECTURE.md](ARCHITECTURE.md) | Representation, generator/critic, WGAN-GP math, limitations |
-| [DATA.md](DATA.md) | Dataset decision record, featurization, scaling, splits |
-| [INFRASTRUCTURE.md](INFRASTRUCTURE.md) | Free-tier stack and secrets handling |
-| [MLOPS.md](MLOPS.md) | CI, Kaggle training, Hub registry, gated deployment |
-| [EVALUATION.md](EVALUATION.md) | The five tiers and the fixed acceptance bars |
-| [REPO_STRUCTURE.md](REPO_STRUCTURE.md) | File tree, module contracts, scaffolding files |
-| [ROADMAP.md](ROADMAP.md) / [TASKS.md](TASKS.md) | Phases and task cards, with the experiment record |
-
----
-
-## Project status
-
-**Built:** all task cards, Phases 0–7 (TASKS.md).
-
-**Hosted (2026-11-10), all private for now:** the dataset
-(`jopearso/cgan-polymer-fingerprints`), the model (`jopearso/cgan-polymer-wgan-gp`) and the
-static demo Space (`jopearso/cgan-polymer-demo`).
-
-**Still needs a human:**
-1. Check the private Space, then make the Space, the model and the GitHub repo public.
-2. Once the repo is public, configure the `huggingface-space` GitHub environment with a
-   required reviewer, the `HF_TOKEN` secret and the `HF_SPACE_REPO` / `HF_MODEL_REPO`
-   variables, so later deploys run from Actions.
-3. Optionally run the Kaggle notebook. The promoted model came from the local training run.
-
-**Data:** Bicerano / HT-MD via Hugging Face (`AdrianM0/bicerano_polymers`). The license
-was confirmed with the dataset maintainer; see DATA.md §3.7.
-
-**License:** MIT ([LICENSE](LICENSE)), the same as the dataset.
+Design and evaluation specs are in [docs/](docs/). [CLAUDE.md](CLAUDE.md) holds the rules the coding agents follow in this repo.
