@@ -1,0 +1,14 @@
+# Python 3.10+. Same as pyproject.toml; `pip install -e ".[dev,app]"` also installs the dev and demo extras.
+torch>=2.1
+numpy
+pandas
+scikit-learn
+rdkit
+wandb
+huggingface_hub
+datasets
+pyyaml
+umap-learn
+matplotlib
+tqdm
+pytest

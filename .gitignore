@@ -20,3 +20,6 @@ dist/
 .pytest_cache/
 .ruff_cache/
 .mypy_cache/
+*.pkl
+*.npz
+# Notebooks are committed with outputs cleared
